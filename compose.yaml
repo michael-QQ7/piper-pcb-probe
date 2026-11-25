@@ -1,0 +1,8 @@
+services:
+  ros:
+    image: ros:humble-ros-base-jammy
+    platform: linux/arm64
+    working_dir: /ws
+    volumes:
+      - .:/ws
+    command: ["sleep", "infinity"]

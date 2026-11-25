@@ -1,0 +1,5 @@
+session.screen0.toolbar.visible: true
+session.screen0.workspaces: 1
+session.screen0.workspaceNames: PiPER,
+session.screen0.defaultDeco: NORMAL
+session.styleFile: /usr/share/fluxbox/styles/Emerge

@@ -1,0 +1,13 @@
+# CLAUDE.md
+
+Claude Code 的專案指引。完整規則、環境與命令見 AGENTS.md（下方引用），進度見 docs/PROGRESS.md。
+
+@AGENTS.md
+
+## Claude Code 補充
+
+* 宿主機是 macOS（zsh，BSD 工具）：`sed -i ''`、沒有 `timeout` 指令；ROS 相關命令一律在容器內執行
+  （`docker compose exec -T ros bash -lc '…'` 或直接呼叫 `./scripts/*.sh`，會自動轉進容器）。
+* 長時間命令（鏡像建置、colcon build、演示）用背景執行；演示用 `./scripts/sim.sh --detach`，結束務必 `--stop`。
+* 需要看 RViz 畫面時，用瀏覽器開 `http://localhost:6080/vnc.html?autoconnect=1&resize=remote`。
+* 回報格式：已完成內容、修改的檔案、實際執行的測試及結果、尚未驗證的功能、已知問題、下一階段建議。

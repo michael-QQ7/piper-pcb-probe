@@ -1,0 +1,7 @@
+# 官方原始碼版本鎖定（vcstool）。更新方式：改 version 後執行 scripts/setup_sources.sh
+# agx_arm_ros 內含 git submodule src/agx_arm_description/agx_arm_urdf（官方 agx_arm_urdf，main @ 680fa925）
+repositories:
+  agx_arm_ros:
+    type: git
+    url: https://github.com/agilexrobotics/agx_arm_ros.git
+    version: 747d0722074d4cebc095d8d44f3ef68d2023ba6f

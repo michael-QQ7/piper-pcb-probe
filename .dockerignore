@@ -1,0 +1,3 @@
+# 鏡像只需要 docker/ 內的檔案；原始碼以 bind mount 掛載
+*
+!docker/

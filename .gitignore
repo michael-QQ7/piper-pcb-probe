@@ -1,0 +1,12 @@
+# colcon 產物
+/build/
+/install/
+/log/
+# 官方原始碼由 piper.repos（vcstool）管理，不納入本倉庫
+/src/agx_arm_ros/
+# Python / 編輯器
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.idea/

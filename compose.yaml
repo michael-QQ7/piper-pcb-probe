@@ -1,8 +1,40 @@
+# PiPER X 開發環境（Compose 專案名 piper_ws，服務名 ros）
+#   建置：  docker compose build ros
+#   啟動：  docker compose up -d ros
+#   進入：  docker compose exec ros bash
+#   RViz：  瀏覽器開 http://localhost:6080/vnc.html?autoconnect=1&resize=remote
+name: piper_ws
+
 services:
   ros:
-    image: ros:humble-ros-base-jammy
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        BASE_IMAGE: ros:humble-ros-base-jammy
+        # packages.ros.org 在本機網路實測約 10 KB/s，預設改用同步鏡像（簽章仍由官方 ROS GPG 金鑰驗證）。
+        # 要改回官方來源：ROS_APT_MIRROR= docker compose build ros
+        ROS_APT_MIRROR: ${ROS_APT_MIRROR-https://mirrors.aliyun.com/ros2/ubuntu}
+        # ports.ubuntu.com 實測多次卡死 15 分鐘，改用台灣鏡像（Release 由 Ubuntu 官方金鑰驗證）
+        UBUNTU_APT_MIRROR: ${UBUNTU_APT_MIRROR-https://mirror.twds.com.tw/ubuntu-ports}
+    image: piper_ws/ros:humble-dev
     platform: linux/arm64
     working_dir: /ws
+    init: true
+    # 原始碼、build/install/log 均落在宿主機 /Users/q/piper_ws，容器重建不遺失
     volumes:
       - .:/ws
-    command: ["sleep", "infinity"]
+    ports:
+      # 只綁定宿主機 loopback，區網其他機器無法連入（VNC 無密碼）
+      - "127.0.0.1:6080:6080"
+    shm_size: "1gb"
+    environment:
+      - DISPLAY=:1
+      - TZ=Asia/Shanghai
+      - VNC_GEOMETRY=1600x900
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - LC_NUMERIC=en_US.UTF-8
+      # 無 GPU：RViz2 走 Mesa llvmpipe 軟體渲染
+      - LIBGL_ALWAYS_SOFTWARE=1
+    restart: unless-stopped

@@ -1,0 +1,6 @@
+# pyAgxArm 及 agx_arm_ctrl 的 pip 依賴（版本鎖定，確保可重現）
+# numpy / scipy 使用 Ubuntu apt 版本（python3-numpy、python3-scipy），不經 pip 安裝。
+python-can==4.6.1
+wrapt==1.17.3
+packaging==24.2
+typing-extensions==4.16.0

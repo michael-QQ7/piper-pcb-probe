@@ -1,0 +1,6 @@
+[begin] (PiPER Dev)
+  [exec] (Terminal) {xterm -fa Monospace -fs 11 -bg black -fg white}
+  [exec] (RViz2) {bash -lc "rviz2"}
+  [separator]
+  [restart] (Restart fluxbox)
+[end]

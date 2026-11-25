@@ -1,0 +1,3 @@
+! 純色背景：避免 fluxbox 呼叫 fbsetbg 找不到桌布程式而跳出 xmessage 視窗
+background: solid
+background.color: #2b2f36

@@ -59,7 +59,7 @@ fi
 if [ ! -f /ws/install/setup.bash ]; then err "尚未編譯，先執行 ./scripts/build.sh"; exit 1; fi
 
 if [ "$probe" -eq 1 ]; then
-  mode="probe:${PROBE_ROBOT:-piper_x}"
+  mode="probe:${PROBE_ROBOT:-piper_x}:${PROBE_TOOL:-default}"
   cmd=(ros2 launch pcb_probe probe_sim.launch.py "robot:=${PROBE_ROBOT:-piper_x}" "use_rviz:=${use_rviz}")
   # 空值的 launch 參數（tool:=）會被 ros2 launch 拒絕，只在有指定時才傳
   if [ -n "${PROBE_TOOL:-}" ]; then cmd+=("tool:=${PROBE_TOOL}"); fi

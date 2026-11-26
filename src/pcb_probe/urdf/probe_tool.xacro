@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!--
+  PCB 探針末端執行器 Xacro 巨集。幾何**只**來自工具設定檔 config/tools/<tool>.yaml（與 MoveIt 附著碰撞物件同源），
+  巨集本身不含任何尺寸。
+
+    <xacro:include filename="$(find pcb_probe)/urdf/probe_tool.xacro"/>
+    <xacro:pcb_probe_tool parent="link6" tool_file="$(find pcb_probe)/config/tools/probe_v1_assumed.yaml"/>
+
+  產生的座標系（全部與 parent 剛性連接）：
+    probe_mount   = parent（法蘭面中心，z 朝外），探針支架安裝座標系
+    probe_tool    探針本體（支架 + 主體 + 針管），visual / collision = YAML segments 的圓柱段
+    probe_tip     彈簧針頭（YAML compliant_tip；沒有則不產生）
+    probe_tcp     針尖 TCP = parent · tip_xyz_rpy（官方 MoveIt 的 tcp_link 以 tcp_offset 設在同一點）
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- 遞迴展開圓柱段：在呼叫處（<link> 內）輸出 visual + collision -->
+  <xacro:macro name="pcb_probe_segments" params="segs color">
+    <xacro:if value="${len(segs) > 0}">
+      <xacro:property name="s" value="${segs[0]}"/>
+      <visual name="${s['name']}">
+        <origin xyz="0 0 ${(s['z_from'] + s['z_to']) / 2.0}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${s['radius']}" length="${s['z_to'] - s['z_from']}"/></geometry>
+        <material name="pcb_probe_tool"><color rgba="${color}"/></material>
+      </visual>
+      <collision name="${s['name']}">
+        <origin xyz="0 0 ${(s['z_from'] + s['z_to']) / 2.0}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${s['radius']}" length="${s['z_to'] - s['z_from']}"/></geometry>
+      </collision>
+      <xacro:pcb_probe_segments segs="${segs[1:]}" color="${color}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="pcb_probe_tool" params="parent tool_file prefix:=probe_">
+    <xacro:property name="tool" value="${xacro.load_yaml(tool_file)}"/>
+    <xacro:property name="tip" value="${tool['tip_xyz_rpy']}"/>
+    <xacro:property name="rgba" value="${' '.join(str(c) for c in tool.get('color', [0.85, 0.65, 0.13, 1.0]))}"/>
+
+    <link name="${prefix}mount"/>
+    <joint name="${prefix}mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}mount"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="${prefix}tool">
+      <xacro:pcb_probe_segments segs="${tool['segments']}" color="${rgba}"/>
+    </link>
+    <joint name="${prefix}tool_joint" type="fixed">
+      <parent link="${prefix}mount"/>
+      <child link="${prefix}tool"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <xacro:if value="${tool.get('compliant_tip') is not None}">
+      <xacro:property name="ct" value="${tool['compliant_tip']}"/>
+      <link name="${prefix}tip">
+        <visual name="compliant_tip">
+          <origin xyz="0 0 ${tip[2] - ct['length'] / 2.0}" rpy="0 0 0"/>
+          <geometry><cylinder radius="${ct['radius']}" length="${ct['length']}"/></geometry>
+          <material name="pcb_probe_tip"><color rgba="0.95 0.85 0.2 1.0"/></material>
+        </visual>
+        <collision name="compliant_tip">
+          <origin xyz="0 0 ${tip[2] - ct['length'] / 2.0}" rpy="0 0 0"/>
+          <geometry><cylinder radius="${ct['radius']}" length="${ct['length']}"/></geometry>
+        </collision>
+      </link>
+      <joint name="${prefix}tip_joint" type="fixed">
+        <parent link="${prefix}mount"/>
+        <child link="${prefix}tip"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </joint>
+    </xacro:if>
+
+    <link name="${prefix}tcp"/>
+    <joint name="${prefix}tcp_joint" type="fixed">
+      <parent link="${prefix}mount"/>
+      <child link="${prefix}tcp"/>
+      <origin xyz="${tip[0]} ${tip[1]} ${tip[2]}" rpy="${tip[3]} ${tip[4]} ${tip[5]}"/>
+    </joint>
+  </xacro:macro>
+</robot>

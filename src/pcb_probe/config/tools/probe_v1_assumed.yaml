@@ -1,0 +1,44 @@
+# 第三階段探針工具（KiCad 多焊盤探測用）。座標相對法蘭座標系（機型設定的 flange_link，PiPER X = link6）：
+#   原點 = 法蘭面中心，z 軸垂直法蘭面朝外（指向針尖）。單位 m / rad。
+#
+# ⚠⚠ 全部尺寸是「臨時工程假設」，不是實物尺寸 ⚠⚠
+#   探針型號尚未選定（docs/END_EFFECTOR.md：彈簧探針型號待確認）。依使用者 2026-11-26 指示採用：
+#     探針長度 100 mm、探針主體直徑 10 mm、法蘭支架至針尖有效距離 120 mm。
+#   實物確定後只需改這個檔案（與 urdf/ 的 xacro 共用），運動控制程式不含任何探針尺寸。
+#   上機前必須以 TCP 樞軸標定（pcb_probe.calibration.pivot_calibration）取得實際 tip_xyz_rpy。
+name: probe_v1_assumed
+description: "法蘭支架（CAD v0.1 包絡）+ Ø10 × 100 mm 探針（含彈簧針頭）；尺寸為工程假設"
+
+# 針尖 = TCP。法蘭面 → 針尖 120 mm（假設），工具軸與法蘭 z 軸同向（安裝方向：同軸、無偏移）
+tip_xyz_rpy: [0.0, 0.0, 0.120, 0.0, 0.0, 0.0]
+
+# 剛性碰撞段（沿工具 z 軸的圓柱：z_from → z_to，半徑 radius）
+segments:
+  # 法蘭支架 0–20 mm：沿用末端執行器 CAD v0.1（flange 版）候選碰撞包絡
+  #   mechanical/export/flange/probe_piperx_v01_flange.tool.yaml 的 seg0–seg2（法蘭 Ø59 包絡 + 軸套 Ø22）
+  - {name: bracket_flange, radius: 0.0295, z_from: 0.000, z_to: 0.0107}
+  - {name: bracket_step,   radius: 0.026,  z_from: 0.0107, z_to: 0.0138}
+  - {name: bracket_sleeve, radius: 0.011,  z_from: 0.0138, z_to: 0.020}
+  # 探針 20–120 mm（長 100 mm）：主體 Ø10、剛性針管 Ø2、末端 3 mm 為彈簧針頭（compliant_tip）
+  - {name: probe_body,     radius: 0.005,  z_from: 0.020, z_to: 0.112}
+  - {name: probe_needle,   radius: 0.001,  z_from: 0.112, z_to: 0.117}
+
+# 彈簧針頭（可壓縮段）：從針尖往法蘭方向 length；接觸模式只放行這一段與 PCB 接觸
+compliant_tip:
+  radius: 0.0005     # Ø1 mm
+  length: 0.003      # 3 mm（剛性段末端 = 0.120 − 0.003 = 0.117）
+  travel: 0.0015     # 彈簧行程 1.5 mm（常見 Ø1 彈簧探針量級；依規格書更新）
+
+color: [0.20, 0.55, 0.85, 1.0]   # RViz 顯示顏色（藍，與第二階段金色 probe_demo 區分）
+
+# 參數狀態與來源（status：assumption 工程假設 / design 自行設計 / measured 實測 / pending 待確認）
+assumptions:
+  probe_length_m:      {value: 0.100, status: assumption, source: "使用者工程假設 2026-11-26：探針長度 100 mm"}
+  probe_body_diameter_m: {value: 0.010, status: assumption, source: "使用者工程假設 2026-11-26：探針主體直徑 10 mm"}
+  flange_to_tip_m:     {value: 0.120, status: assumption, source: "使用者工程假設 2026-11-26：法蘭支架至針尖有效距離 120 mm"}
+  bracket_envelope:    {value: "R29.5/R26/R11 @ z 0–20 mm", status: design,
+                        source: "mechanical/ CAD v0.1 flange 版候選碰撞模型（繞 J6 包絡 + 裕度）；支架高度 20 mm = 120 − 100"}
+  needle_and_tip:      {value: "Ø2 × 5 mm + Ø1 × 3 mm", status: assumption, source: "未選定彈簧探針型號，佔位"}
+  spring_travel_m:     {value: 0.0015, status: assumption, source: "未選定彈簧探針型號，佔位"}
+  mount_orientation:   {value: "工具軸 = link6 +z，無偏移", status: assumption,
+                        source: "CAD v0.1 同軸安裝；實際偏擺需 TCP 樞軸標定"}

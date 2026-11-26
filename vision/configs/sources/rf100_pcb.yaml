@@ -6,7 +6,7 @@ attribution: "Roboflow 100 / printed-circuit-board (pcb-2.0, multiple annotators
 real: true                     # 真實拍攝（非合成）
 download:
   url: https://huggingface.co/datasets/Francesco/printed-circuit-board/resolve/main/dataset.tar.gz
-  sha256: null                 # 第一次下載後由 download.py 填入 manifest；見 docs/DATASET.md
+  sha256: da9871a53ad9c7c2ff74b27ae932238cd6a57ceacd1abd16b492c125e55255cd   # 2026-11-26 下載實測
   archive: tar.gz
 format: coco
 splits:                         # 路徑相對解壓根目錄（glob）

@@ -51,6 +51,23 @@ def test_refine_pins_synthetic(pkg):
     assert n_ok >= 3
 
 
+def test_marking_text_on_body_is_not_a_lead():
+    """本體上的白色印字（亮、低飽和，像錫）不得被當成引腳（實拍影像曾出現的誤判）。"""
+    import cv2
+
+    rng = np.random.default_rng(11)
+    for _ in range(6):
+        img, meta = render("soic", rng, 384, mask_color="green")
+        body = np.array(meta["body_poly"], np.float32)
+        c = body.mean(0)
+        inner = (c + 0.45 * (body - c)).astype(np.int32)       # 本體中央 45 % 區域畫「印字」
+        cv2.fillPoly(img, [inner], (235, 235, 235))
+        r = refine_pins(img, meta["body_bbox"])
+        shrunk = (c + 0.85 * (body - c)).astype(np.float32)
+        for l in r.leads:
+            assert cv2.pointPolygonTest(shrunk, (float(l.contact_xy[0]), float(l.contact_xy[1])), False) < 0
+
+
 def test_refine_pins_bga_never_ok():
     rng = np.random.default_rng(3)
     for _ in range(10):

@@ -160,6 +160,55 @@ def _filter_side(cents, v_r, horiz_row, outward_pos, t_metal):
     return keep
 
 
+def _estimate_body(v_r: np.ndarray, t_metal: float, ccx: float, ccy: float, roi_area: float):
+    """暗色本體：含 ROI 中心（或最近）的暗色連通區，回傳 (x0, y0, x1, y1)（2–98 分位）；分不出來回傳 None。"""
+    import cv2
+
+    dark = (v_r < 0.65 * t_metal).astype(np.uint8)
+    dark = cv2.morphologyEx(dark, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab, st, cen = cv2.connectedComponentsWithStats(dark, connectivity=4)
+    if n < 2:
+        return None
+    H, W = dark.shape
+    xi, yi = int(round(ccx)), int(round(ccy))
+    k = lab[yi, xi] if 0 <= yi < H and 0 <= xi < W else 0
+    if k == 0:
+        d = np.hypot(cen[1:, 0] - ccx, cen[1:, 1] - ccy)
+        k = 1 + int(np.argmin(d))
+    if st[k, cv2.CC_STAT_AREA] < 0.15 * roi_area:
+        return None
+    ys, xs = np.nonzero(lab == k)
+    bx0, bx1 = np.percentile(xs, [2, 98])
+    by0, by1 = np.percentile(ys, [2, 98])
+    # 暗區碰到裁切邊界（≥ 3 邊）→ 板子本身是暗色（黑阻焊等），本體分不出來
+    border = sum([xs.min() <= 1, ys.min() <= 1, xs.max() >= W - 2, ys.max() >= H - 2])
+    if border >= 3 or (bx1 - bx0) * (by1 - by0) > 4.0 * roi_area:
+        return None
+    return float(bx0), float(by0), float(bx1), float(by1)
+
+
+def _check_body_edge(cents, body, sd, horiz_row):
+    """引腳根部必須貼著本體對應邊、外端在本體之外、橫向落在本體範圍內（排除本體上的白色印字、遠處雜點）。"""
+    bx0, by0, bx1, by1 = body
+    edge = {0: bx1, 1: by1, 2: bx0, 3: by0}[sd]
+    sgn = 1.0 if sd in (0, 1) else -1.0
+    lo, hi = (bx0, bx1) if horiz_row else (by0, by1)
+    keep = []
+    for c in cents:
+        lat, var, root_b, outer_b = c[0], c[1], c[2], c[3]
+        L = abs(outer_b - root_b)
+        tol_in, tol_out = 0.35 * L + 2.0, 0.6 * L + 3.0
+        d_root = sgn * (root_b - edge)            # >0：根部在本體外
+        if not (-tol_in <= d_root <= tol_out):
+            continue
+        if sgn * (outer_b - edge) <= 1.0:          # 外端必須在本體外
+            continue
+        if not (lo - 0.1 * (hi - lo) <= lat <= hi + 0.1 * (hi - lo)):
+            continue
+        keep.append(c)
+    return keep
+
+
 def refine_pins(bgr: np.ndarray, roi_xyxy, lead_type: str = "gull_wing", pitch_px: float | None = None,
                 n_per_side: int | None = None, margin: float = 0.35, contact_frac: float | None = None,
                 max_pitch_cv: float = 0.15) -> PinRefineResult:
@@ -217,6 +266,18 @@ def refine_pins(bgr: np.ndarray, roi_xyxy, lead_type: str = "gull_wing", pitch_p
     roi_c = np.array([(x0 + x1) / 2 - cx0, (y0 + y1) / 2 - cy0, 1.0])
     ccx, ccy = R @ roi_c
     frac = contact_frac if contact_frac is not None else CONTACT_FRAC.get(lead_type, 0.5)
+    body = _estimate_body(v_r, t, ccx, ccy, (x1 - x0) * (y1 - y0))
+    if body is not None:
+        # 本體不得明顯超出 ROI（對齊座標系）：暗區連到鄰近元件 / 暗色板面時視為分不出本體
+        rc = np.array([[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]], float) - np.array([cx0, cy0, 0])
+        rr = (R @ rc.T).T
+        rx0, ry0 = rr.min(0)
+        rx1, ry1 = rr.max(0)
+        mg = 0.10 * max(rx1 - rx0, ry1 - ry0)
+        if body[0] < rx0 - mg or body[1] < ry0 - mg or body[2] > rx1 + mg or body[3] > ry1 + mg:
+            body = None
+    if body is None:
+        res.reasons.append("body_not_separable")
     sides: dict[int, list] = {0: [], 1: [], 2: [], 3: []}
     for cp in comps_r:
         dx, dy = cp["cx"] - ccx, cp["cy"] - ccy
@@ -269,6 +330,8 @@ def refine_pins(bgr: np.ndarray, roi_xyxy, lead_type: str = "gull_wing", pitch_p
         if not cents:
             continue
         cents = _filter_side(cents, v_r, horiz_row, outward_pos, t)
+        if body is not None:
+            cents = _check_body_edge(cents, body, sd, horiz_row)
         # 尺度合理性：引腳必須落在 ROI 沿排方向的範圍內（排除絲印外框角落、板邊反光）
         roi_size = max(bw, bh)
         c_lat = ccx if horiz_row else ccy

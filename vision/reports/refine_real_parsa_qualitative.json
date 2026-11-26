@@ -1,0 +1,17 @@
+{
+  "note": "real images (ParsaVictor HR test tiles, research-use), GT IC boxes as ROI, no pin ground truth: qualitative only",
+  "n_ics": 60,
+  "status": {
+    "not_ok": 28,
+    "no_leads": 28,
+    "ok": 4
+  },
+  "leads_per_ic_median": 2.0,
+  "reasons": {
+    "body_not_separable": 21,
+    "irregular_pitch": 17,
+    "too_few_leads": 30,
+    "no_exposed_leads": 1,
+    "pitch_too_large": 2
+  }
+}

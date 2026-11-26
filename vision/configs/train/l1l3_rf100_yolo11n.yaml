@@ -1,0 +1,41 @@
+# 初步訓練 A：L1 + L3 聯合偵測（RF100 PCB，真實影像），YOLO11n COCO 預訓練 → 遷移學習。
+# 選 YOLO11n：RDK X5 Model Zoo 已板端驗證（BPU 8.2 ms@640、INT8 精度保留 95%），見 docs/MODEL_SELECTION.md。
+run_name: l1l3_rf100_yolo11n_640
+task: detect
+model: yolo11n.pt          # Ultralytics 官方 COCO 預訓練權重（AGPL-3.0）
+data: data/built/l1l3_rf100/data.yaml
+device: auto               # 有 CUDA 用 GPU，否則 CPU
+tensorboard: true
+hyp:
+  epochs: 50
+  patience: 15             # Early Stopping：15 個 epoch 無改善即停
+  imgsz: 640               # RF100 原圖即 640（Roboflow 已縮放）；更高解析度留給高解析來源 + 切片
+  batch: 8
+  workers: 2
+  cache: ram
+  seed: 0
+  deterministic: true
+  optimizer: AdamW
+  lr0: 0.002
+  cos_lr: true
+  warmup_epochs: 2
+  close_mosaic: 10
+  max_det: 1000            # PCB 單圖最多上千個元件；預設 300 會截斷召回
+  # 資料增強（實際檢測環境：旋轉、相機傾斜、光照、不同 PCB 顏色）
+  degrees: 15
+  perspective: 0.0005
+  fliplr: 0.5
+  flipud: 0.5
+  hsv_h: 0.03              # 綠 / 藍 / 黑 / 紅 阻焊色
+  hsv_s: 0.6
+  hsv_v: 0.4
+  scale: 0.4
+  mosaic: 1.0
+  plots: true
+  save_period: -1          # 每 epoch 都會更新 last.pt（續訓用）
+eval:
+  splits: [val, test]
+  max_det: 1000
+export:
+  imgsz: 640
+  opset: 11

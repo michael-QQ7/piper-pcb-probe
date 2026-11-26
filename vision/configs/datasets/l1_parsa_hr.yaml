@@ -1,0 +1,9 @@
+# L1 元件偵測：ParsaVictor 高解析度資料（1024 切片、板級切分）。授權 research-use：只在本機用於研究 / 內部驗證。
+# 保留作者的板級切分（keep_original），build 仍會檢查群組不跨切分。
+name: l1_parsa_hr
+sources: [parsa_hr]
+classes: [ic, resistor, capacitor, connector, other_component]
+qa: {min_size: 2.0, dup_iou: 0.95}
+dedup: {hamming: 4}
+split: {mode: keep_original, resolve_leaks: drop_from_eval}   # 作者切分有跨來源重複板（dhbw__pcb44 ≈ parsa__pcb44），見 docs/DATASET.md
+stats_imgsz: 1024

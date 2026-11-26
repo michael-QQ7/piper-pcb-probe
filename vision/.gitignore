@@ -1,0 +1,11 @@
+# pcb_vision：資料、訓練產物、虛擬環境不入庫（權重只入庫 weights/ 內經挑選的小檔，見 weights/MODEL_CARD.md）
+/.venv/
+/data/
+/runs/
+*.cache
+__pycache__/
+.pytest_cache/
+# 匯出的 ONNX 可由 weights/*.pt 重建
+*.onnx
+# Ultralytics 自動下載到工作目錄的官方預訓練權重（可重新下載）
+/*.pt

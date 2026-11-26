@@ -1,0 +1,34 @@
+# ParsaVictor/pcb-component-detection（高解析度、1024 切片、13 類）
+# https://huggingface.co/datasets/ParsaVictor/pcb-component-detection
+# ⚠ 授權：research-use-mixed-sources —— 研究、教育、內部工程用途；商用或再散布需聯絡作者。
+#   本模組只在本機下載使用，不把影像放進 git。
+name: parsa_hr
+license: research-use-mixed-sources
+attribution: "M. P. Karkooti, PCB Component Detection Dataset (High-Resolution), 2026"
+real: true
+download:
+  url: https://huggingface.co/datasets/ParsaVictor/pcb-component-detection/resolve/main/images_and_labels.zip
+  sha256: 0f6b4c27a24ea7d460d2ecd1c84b4f71fe42ca8e72dd4c1fa92803802ec3a17b   # 2026-11-26 下載實測
+  archive: zip
+format: yolo
+yolo_names: [Resistor, Capacitor, Electrolytic Capacitor, IC, Inductor, Diode, LED, Transistor, Oscillator, Connector, Switch/Button, Other, Marker]
+splits:
+  train: "**/images/train"
+  val:   "**/images/val"
+  test:  "**/images/test"
+# 切片檔名 = <來源>__<原板檔名>_x<左上x>_y<左上y>.jpg（已核對）
+group_regex: '^(.+?)_x\d+_y\d+$'   # 例：parsa__ATTIOT_Top_JPG_jpg_x1536_y768 → 板 parsa__ATTIOT_Top_JPG_jpg
+class_map:
+  Resistor: resistor
+  Capacitor: capacitor
+  Electrolytic Capacitor: capacitor
+  IC: ic
+  Connector: connector
+  Inductor: other_component
+  Diode: other_component
+  LED: other_component
+  Transistor: other_component
+  Oscillator: other_component
+  Switch/Button: other_component
+  Other: other_component
+  Marker: null          # 混合了絲印標記與基準點，不能當 fiducial；先丟棄

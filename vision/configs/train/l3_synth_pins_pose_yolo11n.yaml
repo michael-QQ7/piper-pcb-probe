@@ -1,0 +1,35 @@
+# 初步訓練 B：L3 引腳關鍵點（YOLO11n-Pose），**只用合成資料**。
+# 目的：驗證「關鍵點路線」的管線可行性，並與 OpenCV 精定位在同一合成測試集上比較；結果不代表真實精度。
+run_name: l3_synth_pins_yolo11n_pose_384
+task: pose
+model: yolo11n-pose.pt      # Ultralytics 官方 COCO-Pose 預訓練（AGPL-3.0）；RDK X5 Model Zoo 已驗證 YOLO11 Pose
+data: data/built/synth_pins/data.yaml
+device: auto
+tensorboard: true
+hyp:
+  epochs: 30
+  patience: 10
+  imgsz: 384
+  batch: 16
+  workers: 2
+  cache: ram
+  seed: 0
+  deterministic: true
+  optimizer: AdamW
+  lr0: 0.002
+  cos_lr: true
+  warmup_epochs: 2
+  close_mosaic: 5
+  max_det: 300
+  degrees: 180              # 封裝任意方向
+  fliplr: 0.0               # 關鍵點 contact/tip 不對稱交換無意義；flip_idx 已設為不交換，但仍關閉以免鏡像封裝
+  flipud: 0.0
+  mosaic: 0.5
+  scale: 0.3
+  hsv_h: 0.03
+  plots: true
+eval:
+  splits: [val, test]
+export:
+  imgsz: 384
+  opset: 11

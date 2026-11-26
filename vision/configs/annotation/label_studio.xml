@@ -1,0 +1,49 @@
+<!-- Label Studio 標註介面（PCB 探針視覺，schema v1）。說明見 docs/ANNOTATION_GUIDE.md。
+     類別名與 configs/taxonomy.yaml 一致；關鍵點名稱 contact / tip / center。 -->
+<View>
+  <Header value="PCB 探針視覺標註：$board_id / $capture_batch"/>
+  <Image name="image" value="$image" zoom="true" zoomControl="true" rotateControl="false"/>
+
+  <!-- L1 + L3 框 -->
+  <RectangleLabels name="label" toName="image" strokeWidth="1" canRotate="false">
+    <Label value="pcb_board" background="#7f7f7f"/>
+    <Label value="ic" background="#e6194b"/>
+    <Label value="resistor" background="#3cb44b"/>
+    <Label value="capacitor" background="#ffe119"/>
+    <Label value="connector" background="#4363d8"/>
+    <Label value="fiducial" background="#f58231"/>
+    <Label value="test_point" background="#911eb4"/>
+    <Label value="other_component" background="#46f0f0"/>
+    <Label value="pin_lead" background="#f032e6"/>
+    <Label value="pin_group" background="#bcf60c"/>
+    <Label value="pad" background="#fabebe"/>
+    <Label value="probe_tip" background="#000075"/>
+  </RectangleLabels>
+
+  <!-- L3 旋轉框（細長引腳、斜放晶片）：需要時改用此工具 -->
+  <RectangleLabels name="obb" toName="image" strokeWidth="1" canRotate="true">
+    <Label value="ic_obb" background="#e6194b"/>
+    <Label value="pin_lead_obb" background="#f032e6"/>
+  </RectangleLabels>
+
+  <!-- 關鍵點：引腳接觸點 / 腳尖、測點 / 焊盤 / 基準點中心、針尖 -->
+  <KeyPointLabels name="kp" toName="image" strokeWidth="1" smart="false">
+    <Label value="contact" background="#ff0000"/>
+    <Label value="tip" background="#ff00ff"/>
+    <Label value="center" background="#00ffff"/>
+    <Label value="probe_tip_point" background="#0000ff"/>
+  </KeyPointLabels>
+
+  <!-- 逐框屬性 -->
+  <Choices name="package" toName="image" perRegion="true" choice="single" showInline="true">
+    <Choice value="dip"/><Choice value="soic"/><Choice value="ssop"/><Choice value="tssop"/>
+    <Choice value="qfp"/><Choice value="qfn"/><Choice value="sot"/><Choice value="bga"/><Choice value="other_package"/>
+  </Choices>
+  <Choices name="accessible" toName="image" perRegion="true" choice="single" showInline="true">
+    <Choice value="direct"/><Choice value="partial"/><Choice value="none"/><Choice value="unknown"/>
+  </Choices>
+  <Choices name="flags" toName="image" perRegion="true" choice="multiple" showInline="true">
+    <Choice value="occluded"/><Choice value="truncated"/><Choice value="glare"/><Choice value="blurred"/><Choice value="difficult"/>
+  </Choices>
+  <TextArea name="ref" toName="image" perRegion="true" placeholder="位號 / 腳號，例如 U3.12、TP1（對應 KiCad）" maxSubmissions="1"/>
+</View>

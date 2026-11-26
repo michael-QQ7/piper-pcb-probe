@@ -1,0 +1,42 @@
+# 統一類別體系（L1 / L2 / L3）。所有資料來源都先映射到這裡，再產生各模型的訓練集。
+# 類別名稱用小寫英文 + 底線（RViz 文字標記遇空白會截斷，見主工程 AGENTS.md）。
+
+version: 1
+
+L1:   # PCB 全域目標（整板影像，用來找 ROI 與粗定位）
+  classes:
+    pcb_board:       {desc: "整塊 PCB 外框（板定位、ROI）"}
+    ic:              {desc: "積體電路（任何封裝；封裝細分交給 L2）"}
+    resistor:        {desc: "電阻（含排阻、0 Ω 跳線電阻）"}
+    capacitor:       {desc: "電容（MLCC、鉭、電解）"}
+    connector:       {desc: "連接器、排針、插座"}
+    fiducial:        {desc: "基準標記（圓形裸銅 + 阻焊開窗）。只有明確標成 fiducial 的資料才映射到此類"}
+    test_point:      {desc: "測試點（圓形 / 方形裸銅或鍍金點、TP 絲印旁）"}
+    other_component: {desc: "二極體、電晶體、電感、LED、晶振、按鍵等"}
+
+L2:   # 晶片封裝；accessible = 探針是否可直接接觸引腳（見 docs/MODEL_SELECTION.md §L2）
+  classes:
+    dip:   {lead: through_hole,  accessible: direct,  pitch_mm: [2.54],            note: "引腳在板面兩側或背面焊點；頂面可接觸引腳肩部"}
+    soic:  {lead: gull_wing,     accessible: direct,  pitch_mm: [1.27],            note: "含 SOP；外露鷗翼引腳，腳尖/焊點可接觸"}
+    ssop:  {lead: gull_wing,     accessible: direct,  pitch_mm: [0.65, 0.635],     note: "細間距，需 Ø≤0.3 mm 針尖與精定位"}
+    tssop: {lead: gull_wing,     accessible: direct,  pitch_mm: [0.65, 0.5],       note: "細間距，需 Ø≤0.3 mm 針尖與精定位"}
+    qfp:   {lead: gull_wing,     accessible: direct,  pitch_mm: [0.8, 0.65, 0.5, 0.4], note: "四邊鷗翼；0.4 mm 間距接近探針極限"}
+    qfn:   {lead: no_lead,       accessible: partial, pitch_mm: [0.65, 0.5, 0.4],  note: "無引腳；只有側邊焊盤 / 焊點邊緣可接觸，底部散熱焊盤不可接觸"}
+    sot:   {lead: gull_wing,     accessible: direct,  pitch_mm: [0.95, 0.65, 0.5], note: "SOT-23/223/363 等"}
+    bga:   {lead: ball_array,    accessible: none,    pitch_mm: [1.0, 0.8, 0.5],   note: "焊球在封裝底部，頂面不可接觸；只能量測附近測試點 / 過孔"}
+    other_package: {lead: unknown, accessible: unknown, pitch_mm: [],             note: "未分類；任務層一律當作不可接觸"}
+
+L3:   # 微小目標；YOLO 只給 ROI，接觸點座標必須經 refine 或關鍵點並通過品質檢查
+  classes:
+    pin_lead:   {desc: "單根外露晶片引腳（鷗翼 / 直插）；目前只有合成資料與自建標註規範，無公開真實標註", keypoint: "contact（腳尖內 1/3 處的焊點區中心）"}
+    pin_group:  {desc: "一組引腳 / 排針 / 直插焊點的 ROI（RF100 的 Pins 屬此類）；只用來裁 ROI，再交給 refine 找單根引腳"}
+    pad:        {desc: "外露銅 / 鍍錫 / 鍍金焊盤（未被元件覆蓋的部分）；RF100 的 Pads 多為未貼件的成對空焊盤", keypoint: "pad 幾何中心"}
+    test_point: {desc: "測試點", keypoint: "圓心"}
+    probe_tip:  {desc: "探針針尖（相機視野中的工具；用於 TCP 視覺驗證）", keypoint: "針尖端點"}
+
+# 探針接觸規則（任務層判斷；本模組只輸出旗標）
+contact_rules:
+  bbox_center_is_contact: false        # 硬性：普通檢測框中心永遠不是接觸點
+  require_refine_or_keypoint: true
+  require_calibration: true            # 影像 → PCB 平面需有已標定的單應矩陣 / 相機外參
+  accessible_levels: [direct, partial] # partial 需人工確認或額外條件（QFN 側焊盤）

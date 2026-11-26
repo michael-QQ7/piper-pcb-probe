@@ -1,0 +1,24 @@
+[
+  {"name": "pcb_board", "color": "#7f7f7f", "type": "rectangle", "attributes": []},
+  {"name": "ic", "color": "#e6194b", "type": "any", "attributes": [
+    {"name": "package", "input_type": "select", "mutable": false, "values": ["dip", "soic", "ssop", "tssop", "qfp", "qfn", "sot", "bga", "other_package"], "default_value": "other_package"},
+    {"name": "accessible", "input_type": "select", "mutable": false, "values": ["direct", "partial", "none", "unknown"], "default_value": "unknown"},
+    {"name": "ref", "input_type": "text", "mutable": false, "values": [""], "default_value": ""}]},
+  {"name": "resistor", "color": "#3cb44b", "type": "rectangle", "attributes": []},
+  {"name": "capacitor", "color": "#ffe119", "type": "rectangle", "attributes": []},
+  {"name": "connector", "color": "#4363d8", "type": "rectangle", "attributes": []},
+  {"name": "fiducial", "color": "#f58231", "type": "any", "attributes": []},
+  {"name": "test_point", "color": "#911eb4", "type": "any", "attributes": [
+    {"name": "ref", "input_type": "text", "mutable": false, "values": [""], "default_value": ""}]},
+  {"name": "other_component", "color": "#46f0f0", "type": "rectangle", "attributes": []},
+  {"name": "pin_lead", "color": "#f032e6", "type": "skeleton", "sublabels": [
+    {"name": "contact", "type": "points"}, {"name": "tip", "type": "points"}],
+    "svg": "<circle r=\"1.5\" cx=\"50\" cy=\"30\" data-label-name=\"contact\"></circle><circle r=\"1.5\" cx=\"50\" cy=\"70\" data-label-name=\"tip\"></circle><line x1=\"50\" y1=\"30\" x2=\"50\" y2=\"70\" data-node-from=\"1\" data-node-to=\"2\"></line>",
+    "attributes": [
+      {"name": "ref", "input_type": "text", "mutable": false, "values": [""], "default_value": ""},
+      {"name": "accessible", "input_type": "select", "mutable": false, "values": ["direct", "partial", "none", "unknown"], "default_value": "direct"}]},
+  {"name": "pin_group", "color": "#bcf60c", "type": "rectangle", "attributes": []},
+  {"name": "pad", "color": "#fabebe", "type": "any", "attributes": [
+    {"name": "ref", "input_type": "text", "mutable": false, "values": [""], "default_value": ""}]},
+  {"name": "probe_tip", "color": "#000075", "type": "any", "attributes": []}
+]

@@ -1,0 +1,45 @@
+# Roboflow 100「printed-circuit-board」v1（release-640）
+# 原專案 universe.roboflow.com/new-workspace-rzrja/pcb-2.0；RF100 基準 https://github.com/roboflow/roboflow-100-benchmark
+name: rf100_pcb
+license: CC-BY-4.0
+attribution: "Roboflow 100 / printed-circuit-board (pcb-2.0, multiple annotators), CC BY 4.0"
+real: true                     # 真實拍攝（非合成）
+download:
+  url: https://huggingface.co/datasets/Francesco/printed-circuit-board/resolve/main/dataset.tar.gz
+  sha256: null                 # 第一次下載後由 download.py 填入 manifest；見 docs/DATASET.md
+  archive: tar.gz
+format: coco
+splits:                         # 路徑相對解壓根目錄（glob）
+  train: "**/printed-circuit-board/train/_annotations.coco.json"
+  val:   "**/printed-circuit-board/valid/_annotations.coco.json"
+  test:  "**/printed-circuit-board/test/_annotations.coco.json"
+# 分組鍵：Roboflow 檔名「<原檔名>_jpg.rf.<hash>.jpg」→ 原檔名 = 板子 / 拍攝
+group_regex: '^(.+?)_(?:jpg|jpeg|png|JPG|JPEG|PNG)\.rf\.'
+image_note: "原圖被 Roboflow 拉伸到 640x640（stretch），長寬比失真；被動元件中位邊長 6–8 px"
+
+# 原始類別 → 統一類別。值為 null = 丟棄（不當作背景標註，會在報告中計數）
+class_map:
+  IC: ic
+  iC: ic
+  Resistor: resistor
+  Resistor Jumper: resistor
+  Resistor Network: resistor
+  Capacitor: capacitor
+  Capacitor Jumper: capacitor
+  Electrolytic Capacitor: capacitor
+  Connector: connector
+  Test Point: test_point
+  Pads: pad              # RF100 的 Pads 多為未貼件 footprint 的成對空焊盤（框住整組）
+  Pins: pin_group        # RF100 的 Pins 框住「整組」排針 / 直插焊點，不是單根晶片引腳（見 docs/DATASET.md）
+  Diode: other_component
+  Transistor: other_component
+  Led: other_component
+  Inductor: other_component
+  Ferrite Bead: other_component
+  Clock: other_component
+  Button: other_component
+  Switch: other_component
+  Jumper: other_component
+  EM: other_component
+  Unknown Unlabeled: null
+  printed-circuit-board: null

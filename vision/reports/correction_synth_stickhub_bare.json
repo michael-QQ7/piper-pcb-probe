@@ -1,0 +1,50 @@
+{
+  "synthetic": true,
+  "board": "StickHub.kicad_pcb",
+  "px_per_mm": 15.0,
+  "rotation_check": {
+    "matches_sign+1": 119,
+    "matches_sign-1": 75,
+    "best_sign": 1
+  },
+  "populated_bodies": false,
+  "classes": [
+    "test_point",
+    "connector",
+    "resistor",
+    "capacitor",
+    "other_component",
+    "ic"
+  ],
+  "true": {
+    "theta_deg_about_board_center": 0.6,
+    "t_mm": [
+      0.25,
+      -0.15
+    ]
+  },
+  "targets": 109,
+  "candidates": 116,
+  "usable": 81,
+  "accepted": 65,
+  "rejected": 10,
+  "no_observation": 34,
+  "global": {
+    "model": "rigid2d",
+    "tx_m": 0.000463772143719534,
+    "ty_m": -0.0002491575907424895,
+    "theta_rad": 0.01064560234269973,
+    "scale": 1.0,
+    "inliers": 66,
+    "pairs": 75,
+    "rmse_m": 2.7698626200714757e-05
+  },
+  "accepted_point_error_um": {
+    "median": 24.53921554358896,
+    "p95": 44.1337176663889
+  },
+  "global_error": {
+    "theta_deg": 0.009948084611276435,
+    "at_board_center_um": 12.472616452756572
+  }
+}

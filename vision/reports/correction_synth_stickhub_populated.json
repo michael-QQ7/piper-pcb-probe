@@ -1,0 +1,46 @@
+{
+  "synthetic": true,
+  "board": "StickHub.kicad_pcb",
+  "px_per_mm": 15.0,
+  "rotation_check": {
+    "matches_sign+1": 119,
+    "matches_sign-1": 75,
+    "best_sign": 1
+  },
+  "populated_bodies": true,
+  "classes": [
+    "test_point",
+    "connector"
+  ],
+  "true": {
+    "theta_deg_about_board_center": 0.6,
+    "t_mm": [
+      0.25,
+      -0.15
+    ]
+  },
+  "targets": 39,
+  "candidates": 46,
+  "usable": 14,
+  "accepted": 8,
+  "rejected": 0,
+  "no_observation": 31,
+  "global": {
+    "model": "rigid2d",
+    "tx_m": 0.0003702991451947392,
+    "ty_m": -0.00017775784051483542,
+    "theta_rad": 0.007036647559028365,
+    "scale": 1.0,
+    "inliers": 8,
+    "pairs": 8,
+    "rmse_m": 2.835294542078146e-05
+  },
+  "accepted_point_error_um": {
+    "median": 34.69144760687263,
+    "p95": 79.85609206581614
+  },
+  "global_error": {
+    "theta_deg": -0.1968297929466418,
+    "at_board_center_um": 36.24713161778719
+  }
+}

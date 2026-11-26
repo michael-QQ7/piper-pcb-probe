@@ -1,0 +1,20 @@
+# pcb_vision 直接依賴（鎖版本；2026-11-26 在 Python 3.11 / x86_64 / CPU 實測）。
+# 完整遞移鎖定見 requirements.lock.txt（uv pip freeze）。
+# 授權：ultralytics = AGPL-3.0（見 docs/MODEL_SELECTION.md §5）；其餘為 BSD / Apache-2.0 / MIT。
+# 安裝：uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+#   Linux x86_64 的 PyPI torch 是 CUDA 版（含 nvidia-* 套件，約 4 GB）；只用 CPU 時可改裝 PyTorch CPU wheel。
+ultralytics==8.4.219
+torch==2.15.0
+torchvision==0.29.2
+opencv-python-headless==5.1.0.95
+numpy==2.4.6
+pyyaml==6.0.4
+pillow==13.0.0
+scipy==1.17.1
+pycocotools==2.0.11
+onnx==1.23.2
+onnxruntime==1.32.0
+onnxslim==0.1.99
+tensorboard==2.21.0
+matplotlib==3.11.2
+pytest==9.2.0

@@ -1,0 +1,9 @@
+# L1 + L3（焊盤 / 引腳 / 測試點）聯合偵測器的初步訓練集。
+# 來源只有 RF100 printed-circuit-board（真實影像，CC BY 4.0）；原圖 640x640。
+name: l1l3_rf100
+sources: [rf100_pcb]
+classes: [ic, resistor, capacitor, connector, test_point, other_component, pad, pin_group]
+qa: {min_size: 2.0, dup_iou: 0.95}
+dedup: {hamming: 6}
+split: {mode: regroup, ratios: [0.70, 0.15, 0.15], seed: 0, weight: images, stratify: rare}   # rare = v0.1 行為（訓練 A 用此切分）；新資料集預設 all
+stats_imgsz: null

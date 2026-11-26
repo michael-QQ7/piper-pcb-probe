@@ -7,7 +7,8 @@
 * 敏感資訊：全部歷史樣式掃描無命中。
 * 新增：`.gitattributes`（`*.sh` / `*.py` 固定 LF）、`third_party.repos`（AIRBOT 釘選 commit）、`scripts/cloud_setup.sh`（雲端恢復）、`.claude/settings.json`（僅雲端觸發的 SessionStart hook）；`.gitignore` 補 `.venv/`、壓縮包、`.env` 等。
 * Windows 副本 `core.filemode=false`：先前 9 個 `scripts/*.sh` 顯示 modified 只是權限位差異。
-* 實測：`bash -n scripts/cloud_setup.sh` 通過。**未實測**：`cloud_setup.sh` 在 Claude Code Cloud 上的 `--lite` / `--ros` / `--mech`；尚未建立遠端倉庫、尚未 push（待使用者安裝 gh、登入並授權）。
+* 實測：`bash -n scripts/cloud_setup.sh` 通過。**未實測**：`cloud_setup.sh` 在 Claude Code Cloud 上的 `--lite` / `--ros` / `--mech`；雲端環境尚未實測。
+* 上傳：2026-11-26 經使用者授權 push 到私有倉庫 `michael-QQ7/piper-pcb-probe`（visibility 確認 PRIVATE），遠端 `main` 與本機 `e4b6cfc` 一致、114 個檔案。
 
 ## 末端執行器機械設計 v0.1（2026-11-26，CAD 與幾何驗證）
 

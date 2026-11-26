@@ -1,0 +1,156 @@
+{
+  "synthetic": true,
+  "split": "test",
+  "weights": "runs/pose/l3_synth_pins_yolo11n_pose_384/weights/best.pt",
+  "conf": 0.25,
+  "methods": {
+    "pose": {
+      "bga": {
+        "images": 16,
+        "recall": null,
+        "false_per_img": 0.0,
+        "lat_mm_median": null,
+        "lat_mm_p95": null,
+        "lon_mm_median": null,
+        "lon_mm_p95": null
+      },
+      "dip": {
+        "images": 16,
+        "recall": 1.0,
+        "false_per_img": 1.06,
+        "lat_mm_median": 0.0435,
+        "lat_mm_p95": 0.1275,
+        "lon_mm_median": 0.0381,
+        "lon_mm_p95": 0.1239
+      },
+      "qfn": {
+        "images": 10,
+        "recall": 0.89,
+        "false_per_img": 4.1,
+        "lat_mm_median": 0.0233,
+        "lat_mm_p95": 0.1471,
+        "lon_mm_median": 0.0282,
+        "lon_mm_p95": 0.1174
+      },
+      "qfp": {
+        "images": 10,
+        "recall": 0.971,
+        "false_per_img": 8.2,
+        "lat_mm_median": 0.0518,
+        "lat_mm_p95": 0.1923,
+        "lon_mm_median": 0.0324,
+        "lon_mm_p95": 0.092
+      },
+      "soic": {
+        "images": 17,
+        "recall": 0.978,
+        "false_per_img": 0.94,
+        "lat_mm_median": 0.0426,
+        "lat_mm_p95": 0.1506,
+        "lon_mm_median": 0.0335,
+        "lon_mm_p95": 0.1156
+      },
+      "sot": {
+        "images": 18,
+        "recall": 0.944,
+        "false_per_img": 0.28,
+        "lat_mm_median": 0.0231,
+        "lat_mm_p95": 0.0581,
+        "lon_mm_median": 0.0518,
+        "lon_mm_p95": 0.123
+      },
+      "ssop": {
+        "images": 11,
+        "recall": 0.958,
+        "false_per_img": 3.27,
+        "lat_mm_median": 0.047,
+        "lat_mm_p95": 0.1592,
+        "lon_mm_median": 0.0382,
+        "lon_mm_p95": 0.1018
+      },
+      "tssop": {
+        "images": 13,
+        "recall": 0.996,
+        "false_per_img": 1.15,
+        "lat_mm_median": 0.0357,
+        "lat_mm_p95": 0.0976,
+        "lon_mm_median": 0.0274,
+        "lon_mm_p95": 0.084
+      }
+    },
+    "opencv": {
+      "bga": {
+        "images": 16,
+        "recall": null,
+        "false_per_img": 0.0,
+        "lat_mm_median": null,
+        "lat_mm_p95": null,
+        "lon_mm_median": null,
+        "lon_mm_p95": null
+      },
+      "dip": {
+        "images": 16,
+        "recall": 0.515,
+        "false_per_img": 0.25,
+        "lat_mm_median": 0.0032,
+        "lat_mm_p95": 0.5032,
+        "lon_mm_median": 0.0401,
+        "lon_mm_p95": 0.0971
+      },
+      "qfn": {
+        "images": 10,
+        "recall": 0.425,
+        "false_per_img": 0.0,
+        "lat_mm_median": 0.0018,
+        "lat_mm_p95": 0.0104,
+        "lon_mm_median": 0.013,
+        "lon_mm_p95": 0.0625
+      },
+      "qfp": {
+        "images": 10,
+        "recall": 0.439,
+        "false_per_img": 0.5,
+        "lat_mm_median": 0.0022,
+        "lat_mm_p95": 0.0078,
+        "lon_mm_median": 0.0393,
+        "lon_mm_p95": 0.0959
+      },
+      "soic": {
+        "images": 17,
+        "recall": 0.657,
+        "false_per_img": 0.94,
+        "lat_mm_median": 0.0032,
+        "lat_mm_p95": 0.0788,
+        "lon_mm_median": 0.0284,
+        "lon_mm_p95": 0.1077
+      },
+      "sot": {
+        "images": 18,
+        "recall": 0.481,
+        "false_per_img": 0.11,
+        "lat_mm_median": 0.0026,
+        "lat_mm_p95": 0.0083,
+        "lon_mm_median": 0.0931,
+        "lon_mm_p95": 0.129
+      },
+      "ssop": {
+        "images": 11,
+        "recall": 0.552,
+        "false_per_img": 0.09,
+        "lat_mm_median": 0.001,
+        "lat_mm_p95": 0.0081,
+        "lon_mm_median": 0.0271,
+        "lon_mm_p95": 0.0918
+      },
+      "tssop": {
+        "images": 13,
+        "recall": 0.504,
+        "false_per_img": 0.08,
+        "lat_mm_median": 0.0013,
+        "lat_mm_p95": 0.0054,
+        "lon_mm_median": 0.0162,
+        "lon_mm_p95": 0.0572
+      }
+    }
+  }
+}

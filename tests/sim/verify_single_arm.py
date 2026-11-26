@@ -531,13 +531,26 @@ class Verifier(Node):
         req.jump_threshold = 0.0
         req.avoid_collisions = True
         # 探針下壓情境：低速（10%），TOTG 以 0.1 s 重新取樣，點數隨時長增加
-        req.max_velocity_scaling_factor = 0.1
-        req.max_acceleration_scaling_factor = 0.1
+        # 舊版 moveit_msgs（humble 2.2.1，雲端 moveit/moveit2:humble-release 映像）沒有這兩個欄位：
+        # 伺服器以全速時間參數化，這裡改為客戶端等比放慢（t/s、v·s、a·s²），判定條件不變
+        scale = 0.1
+        server_scaling = hasattr(req, "max_velocity_scaling_factor")
+        if server_scaling:
+            req.max_velocity_scaling_factor = scale
+            req.max_acceleration_scaling_factor = scale
         res = self.call(self.cart_cli, req, timeout=20.0)
         pts = res.solution.joint_trajectory.points
+        if not server_scaling:
+            for pt in pts:
+                t = (pt.time_from_start.sec + pt.time_from_start.nanosec * 1e-9) / scale
+                pt.time_from_start.sec = int(t)
+                pt.time_from_start.nanosec = min(int(round((t - int(t)) * 1e9)), 999_999_999)
+                pt.velocities = [v * scale for v in pt.velocities]
+                pt.accelerations = [a * scale * scale for a in pt.accelerations]
         dur = (pts[-1].time_from_start.sec + pts[-1].time_from_start.nanosec * 1e-9) if pts else 0.0
         detail = {"fraction": res.fraction, "error_code": res.error_code.val,
-                  "points": len(pts), "duration_s": round(dur, 3)}
+                  "points": len(pts), "duration_s": round(dur, 3),
+                  "velocity_scaling": "server" if server_scaling else "client_retime"}
         ok = res.fraction > 0.99
         if ok:
             goal = ExecuteTrajectory.Goal()

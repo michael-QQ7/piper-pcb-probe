@@ -10,6 +10,7 @@
 #   bash scripts/cloud_setup.sh --mech     mechanical/.venv（CadQuery）+ build.py + validate.py
 #   bash scripts/cloud_setup.sh --third-party   依 third_party.repos 取回 AIRBOT 參考碼（只閱讀，不編譯）
 #   bash scripts/cloud_setup.sh --all      以上全部
+#   （ROS 2 另一條路：bash scripts/cloud_docker.sh —— Docker Hub 的 MoveIt 2 映像 + 無網路容器，2026-11-26 雲端實測可用）
 #
 # 安全：只做虛擬環境；不啟動真機 launch、不設定 CAN、不安裝 pyAgxArm（真機 SDK，雲端用不到）。
 # 結果摘要寫到 log/cloud_setup.txt。
@@ -65,7 +66,8 @@ if [ "$do_lite" = 1 ]; then
   if [ -x "$VENV/bin/python" ]; then
     # --system-site-packages 不用：ROS 的 python 另由 apt / RoboStack 提供，venv 只給純 Python 開發與測試
     "$VENV/bin/pip" install -q --upgrade pip >/dev/null
-    "$VENV/bin/pip" install -q numpy pyyaml pytest vcstool \
+    # vcstool 匯入 pkg_resources；setuptools ≥ 81 已移除它（2026-11 雲端實測 vcs 因此失敗），鎖 < 81
+    "$VENV/bin/pip" install -q numpy pyyaml pytest vcstool "setuptools<81" \
       && note "venv：OK（$VENV；numpy / pyyaml / pytest / vcstool）" || note "venv：pip 安裝失敗"
   else
     note "venv：建立失敗（缺 python3-venv）"
@@ -197,4 +199,5 @@ cat <<'EOF'
   * 雲端沒有 Docker：既有 scripts/*.sh 執行前先 export PIPER_IN_CONTAINER=1（略過轉送到容器）。
   * 不要執行 can_activate.sh 或真機 launch（AGENTS.md 硬性規則 1）。
   * 純 Python 測試：.venv/bin/python -m pytest -q src/pcb_probe/test
+  * ROS 2 / MoveIt 2 虛擬驗收（雲端無 ROS apt 來源時）：bash scripts/cloud_docker.sh up && bash scripts/cloud_docker.sh test
 EOF

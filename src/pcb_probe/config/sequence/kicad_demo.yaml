@@ -1,0 +1,31 @@
+# KiCad 多焊盤探測序列（第三階段演示）。ros2 run pcb_probe probe_sequence --sequence kicad_demo [--mode sim]
+name: kicad_demo
+description: "KiCad 演示板正面：測試點 + R1/R2/U1 焊盤，接觸模式，模擬量測"
+
+tool: probe_v1_assumed      # 工程假設探針（120 mm）；launch 時 TCP 必須一致：PROBE_TOOL=probe_v1_assumed
+scene: pcb_kicad_demo
+variant: nominal
+task: multi_pad
+measurement: mock_demo
+points: []                  # 空 = 場景 KiCad 篩選結果全部
+order: nearest_2opt         # as_listed | nearest | nearest_2opt（pcb 平面路徑最短）
+measurement_kind: voltage
+reference_net: GND          # 單臂：第二接點固定為夾具接地（預留雙臂：另一支探針）
+settle_s: 0.3               # 到達接觸點後等待時間，之後量測
+
+execution:
+  mode: dry_run             # 預設只規劃與驗證；sim = 確認 ros2_control 全為 mock 後才送軌跡；hardware = 本階段拒絕
+  on_refuse: skip           # 規劃被拒絕（碰撞 / 不可達）的焊盤：skip 記錄後跳過；abort 停止整個序列
+  return_home: true         # 完成後回到序列開始時的姿態
+  max_points: 0             # 0 = 不限制
+
+safety:
+  allowed_sim_plugins: [mock_components/GenericSystem]
+  allow_hardware: false     # 真機接觸：本階段不允許（safety.py）
+
+contact:
+  monitor: simulated        # 虛擬接觸（針尖 FK）；力 / 電流 / 柔順開關為預留介面
+
+# 雙臂預留：目前只執行第一支手臂；zone_x（pcb x 範圍，m）供 ordering.assign_arms 分配焊盤
+arms:
+  - {id: arm0, robot: piper_x, base_in_world: {xyz: [0, 0, 0], rpy: [0, 0, 0]}}

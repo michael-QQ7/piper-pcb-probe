@@ -21,24 +21,29 @@ def data_tree(dst_root, src_root):
 
 setup(
     name=package_name,
-    version="0.2.0",
+    version="0.3.0",
     packages=[package_name],
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
         ("share/" + package_name + "/launch", glob("launch/*.launch.py")),
         *data_tree("config", "config"),
+        *data_tree("urdf", "urdf"),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="zen",
     maintainer_email="zen@piper-ws.local",
-    description="PCB 單測點探針任務（虛擬 mock）",
+    description="PCB 探針任務：KiCad 焊盤擷取、座標標定、多焊盤探測序列（虛擬 mock / dry-run）",
     license="Proprietary",
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [
             "probe_task = pcb_probe.cli:main",
+            "probe_sequence = pcb_probe.sequence_cli:main",
+            "kicad_pads = pcb_probe.kicad_cli:main",
+            "pcb_calibrate = pcb_probe.calibration_cli:main",
+            "probe_reach = pcb_probe.reach_cli:main",
         ],
     },
 )

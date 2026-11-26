@@ -1,4 +1,7 @@
-"""單測點探針任務：規劃到測點上方 → 沿板面法線直線接近 → 沿原路徑回撤（→ 回到起點）。
+"""探針任務：規劃到測點上方 → 沿板面法線直線接近 → 停在間隙 / 接觸 → 沿原路徑回撤（→ 回到起點）。
+
+單測點（第二階段）與多焊盤序列（第三階段 sequence.py）共用本模組：plan_target() 對任意測點（含 KiCad 焊盤）
+規劃並驗證，execute() 執行已驗證的軌跡。
 
 原則：
   * 先把全部軌跡規劃並驗證完，才開始執行；任一檢查失敗就拒絕執行並給出原因碼與說明。
@@ -17,10 +20,11 @@ from trajectory_msgs.msg import JointTrajectoryPoint
 
 from . import geometry as g
 from . import scene as sc
-from .config import validate_test_point
-from .moveit_io import duration_msg, duration_s, error_name
+from . import trajectory as tj
+from .config import check_tool_for_task, stop_offset, validate_test_point
+from .moveit_io import duration_msg, duration_s, error_name, retime_uniform
 
-# 原因碼（exit code：0 成功；2 規劃階段拒絕；3 執行失敗；1 系統 / 設定錯誤）
+# 原因碼（exit code：0 成功；2 規劃階段拒絕；3 執行失敗；1 系統 / 設定錯誤；4 安全聯鎖拒絕執行）
 CODES = {
     "OK": "成功",
     "CONFIG_INVALID": "設定錯誤",
@@ -36,12 +40,17 @@ CODES = {
     "APPROACH_DEVIATION": "直線接近路徑偏離直線或姿態超差",
     "TRANSFER_PLAN_FAILED": "無法規劃到預接近位姿的無碰撞路徑",
     "EXECUTION_FAILED": "軌跡執行失敗",
+    "HARDWARE_NOT_ALLOWED": "偵測到非模擬硬體或未授權模式，拒絕送出軌跡",
+    "SAFETY_CHECK_FAILED": "無法確認硬體為模擬（安全檢查失敗），拒絕送出軌跡",
+    "CONTACT_NOT_DETECTED": "到達接觸點但接觸監測未確認接觸",
+    "MEASUREMENT_FAILED": "量測介面回報錯誤",
 }
 STAGE = {"TARGET_UNREACHABLE": 0, "HOVER_UNREACHABLE": 1, "HOVER_IN_COLLISION": 1,
          "APPROACH_INCOMPLETE": 2, "APPROACH_BLOCKED": 2, "APPROACH_DEVIATION": 2,
          "TRANSFER_PLAN_FAILED": 3}
 EXIT_CODES = {"OK": 0, "EXECUTION_FAILED": 3, "CONFIG_INVALID": 1, "SYSTEM_NOT_READY": 1,
-              "SCENE_MISSING": 1, "TCP_MISMATCH": 1}
+              "SCENE_MISSING": 1, "TCP_MISMATCH": 1, "HARDWARE_NOT_ALLOWED": 4, "SAFETY_CHECK_FAILED": 4,
+              "CONTACT_NOT_DETECTED": 3, "MEASUREMENT_FAILED": 3}
 
 
 def exit_code(code):
@@ -91,6 +100,19 @@ def trajectory_duration(rt):
     return duration_s(pts[-1].time_from_start) if pts else 0.0
 
 
+def build_trajectory(joint_names, qs, times, velocities=None):
+    out = RobotTrajectory()
+    out.joint_trajectory.joint_names = list(joint_names)
+    for i, (q, t) in enumerate(zip(qs, times)):
+        pt = JointTrajectoryPoint()
+        pt.positions = [float(x) for x in q]
+        if velocities is not None:
+            pt.velocities = [float(x) for x in velocities[i]]
+        pt.time_from_start = duration_msg(float(t))
+        out.joint_trajectory.points.append(pt)
+    return out
+
+
 def reversed_trajectory(rt):
     """沿原路徑反向：同一組關節點、時間反轉（速度取負、加速度不變）。"""
     jt = rt.joint_trajectory
@@ -127,10 +149,22 @@ class ProbeTask:
         self.chain = None
         self.prepare_info = {}
         self.status = ""
-        self.on_stop = None   # 可選回呼 on_stop(q)：針尖停在測點上方時呼叫（驗收用，例如比對 TF）
+        self.on_stop = None   # 可選回呼 on_stop(q)：針尖停在測點（間隙 / 接觸點）時呼叫（驗收比對 TF、序列量測）
+        self.marker_sequence = None   # 多焊盤序列的 RViz 標記狀態 {order: [...], states: {名稱: pass|fail|…}}
+        self.cart_mode = None         # server | chunked（prepare 時決定）
 
     # ============================================================ 準備
     def prepare(self, apply_scene=True, ready_timeout=60.0):
+        err = check_tool_for_task(self.tool, self.cfg)
+        if err:
+            return Outcome("CONFIG_INVALID", err)
+        mode = self.cfg["approach"].get("cartesian_mode", "auto")
+        server_ok = self.io.supports_cartesian_scaling()
+        self.cart_mode = ("server" if server_ok else "chunked") if mode == "auto" else mode
+        self.prepare_info["cartesian_mode"] = self.cart_mode
+        self.prepare_info["server_cartesian_scaling"] = server_ok
+        self.prepare_info["approach_mode"] = self.cfg["approach"].get("mode", "standoff")
+        self.prepare_info["stop_offset_m"] = stop_offset(self.cfg)
         ok, msg = self.io.wait_ready(ready_timeout)
         if not ok:
             return Outcome("SYSTEM_NOT_READY", msg)
@@ -172,6 +206,9 @@ class ProbeTask:
         self.io.apply_scene(sc.removal_diff(world, list(attached), self.p.base_frame))
         self.io.apply_scene(sc.addition_diff(self.scene, self.tool, self.p))
         pairs = [(self.scene.table_id, link) for link in self.p.mount_touch_links] if self.scene.table_id else []
+        if self.tool.compliant_tip is not None and self.cfg["approach"].get("mode") == "contact":
+            # 接觸模式：只放行彈簧針頭 ↔ PCB；探針本體、針管與其他物件照常檢查
+            pairs.append((sc.PROBE_TIP_ID, self.scene.board.id))
         if pairs:
             ps = PlanningScene()
             ps.is_diff = True
@@ -186,6 +223,8 @@ class ProbeTask:
         missing = [o.id for o in self.scene.objects if o.id not in world]
         if attached.get(sc.PROBE_OBJECT_ID) != self.p.flange_link:
             missing.append(f"{sc.PROBE_OBJECT_ID}@{self.p.flange_link}")
+        if self.tool.compliant_tip is not None and attached.get(sc.PROBE_TIP_ID) != self.p.flange_link:
+            missing.append(f"{sc.PROBE_TIP_ID}@{self.p.flange_link}")
         extra = [w for w in world if w.startswith(sc.OBJECT_PREFIX) and w not in {o.id for o in self.scene.objects}]
         if extra:
             missing.append(f"多餘物件 {extra}（場景變體不一致，請重新套用）")
@@ -195,7 +234,7 @@ class ProbeTask:
         if status is not None:
             self.status = status
         self.io.marker_pub.publish(sc.markers(self.scene, self.p.base_frame, self.io.get_clock().now().to_msg(),
-                                              point, targets, self.status))
+                                              point, targets, self.status, self.marker_sequence))
 
     # ============================================================ 規劃
     def _ik_retry(self, t_base_ik, seed, avoid):
@@ -291,19 +330,82 @@ class ProbeTask:
         info["note"] = "下一段直線位姿無 IK 解或關節跳變過大（非碰撞）"
         return "APPROACH_INCOMPLETE", info
 
-    def plan_point(self, point_name):
-        tp = self.scene.test_point(point_name)
+    def _approach_path(self, q_hover, tg, ik_of):
+        """直線接近：回傳 (RobotTrajectory 或 None, 關節路徑 qs, fraction, error_code, timing 資訊)。"""
+        acfg = self.cfg["approach"]
+        step = float(acfg["cartesian_step"])
+        v_tcp = float(acfg.get("max_tcp_speed", 0.0) or 0.0)
+        if self.cart_mode == "chunked":
+            qs, fraction, code = self.io.cartesian_chunked(q_hover, ik_of(tg["hover"]), ik_of(tg["stop"]), step)
+            if fraction < float(self.cfg.get("validation", {}).get("min_fraction", 0.999999)) or len(qs) < 2:
+                return None, qs, fraction, code, {}
+            tips = [self._tip_of(q)[:3, 3] for q in qs]
+            vmax = [self.chain.vel_limits.get(j, 1.0) for j in self.p.joint_names]
+            times, vels, info = tj.time_parameterize_line(
+                qs, tips, v_tcp or 0.01, float(acfg.get("max_tcp_accel", 0.05)), vmax,
+                float(acfg.get("velocity_scaling", 0.05)))
+            info["timing"] = "client_trapezoid"
+            return build_trajectory(self.p.joint_names, qs, times, vels), qs, fraction, code, info
+        cart = self.io.cartesian(q_hover, [ik_of(tg["stop"])], step, float(acfg.get("velocity_scaling", 0.05)),
+                                 float(acfg.get("acceleration_scaling", 0.05)))
+        pts = cart.solution.joint_trajectory.points
+        qs = trajectory_joints(cart.solution, self.p.joint_names) if pts else [q_hover]
+        fraction = float(cart.fraction)
+        info = {"timing": "server" if self.io.cartesian_scaling_mode == "server" else "client_retime"}
+        if pts and v_tcp > 0:
+            times = [duration_s(p.time_from_start) for p in pts]
+            tips = [self._tip_of(q)[:3, 3] for q in qs]
+            vmeas = tj.max_tcp_speed(times, tips)
+            info["peak_tcp_speed_mps_before"] = vmeas
+            if vmeas > v_tcp:
+                retime_uniform(cart.solution, v_tcp / vmeas)
+                info["retimed_for_tcp_speed"] = v_tcp / vmeas
+            times = [duration_s(p.time_from_start) for p in pts]
+            info["peak_tcp_speed_mps"] = tj.max_tcp_speed(times, tips)
+        return (cart.solution if pts else None), qs, fraction, cart.error_code.val, info
+
+    def plan_transfer(self, start, goal, label="transfer"):
+        """自由空間關節移動：依序嘗試規劃器（Pilz PTP → OMPL），逐點 + 0.02 rad 內插碰撞檢查、終點誤差檢查。
+
+        回傳 (RobotTrajectory 或 None, 使用的規劃器, 嘗試紀錄)。"""
+        tcfg = self.cfg.get("transfer", {})
+        tried = []
+        for pl in tcfg.get("planners", [{"pipeline": "ompl", "planner_id": ""}]):
+            resp = self.io.plan_joint_goal(start, goal, pl["pipeline"], pl.get("planner_id", ""),
+                                           float(tcfg.get("velocity_scaling", 0.3)),
+                                           float(tcfg.get("acceleration_scaling", 0.3)),
+                                           float(tcfg.get("planning_time", 5.0)), int(tcfg.get("attempts", 5)))
+            if resp.error_code.val != MoveItErrorCodes.SUCCESS:
+                tried.append({"planner": pl, "error": error_name(resp.error_code.val)})
+                continue
+            tq = trajectory_joints(resp.trajectory, self.p.joint_names)
+            end_err = max(abs(a - b) for a, b in zip(tq[-1], goal))
+            ok, bad = self._check_states(self._densify(tq, 0.02), label)
+            if not ok or end_err > 1e-3:
+                tried.append({"planner": pl, "error": "軌跡碰撞" if not ok else f"終點誤差 {end_err:.4f} rad",
+                              "invalid": bad})
+                continue
+            return resp.trajectory, pl, tried
+        return None, None, tried
+
+    def plan_point(self, point_name, start=None):
+        """設定中的測點（含 KiCad 焊盤）→ plan_target。"""
+        return self.plan_target(self.scene.test_point(point_name), start)
+
+    def plan_target(self, tp, start=None):
+        """規劃並驗證一個測點。start=None → 以目前關節角為起點；序列 dry-run 可傳入上一點的預接近姿態串接。"""
+        point_name = tp.name
         err = validate_test_point(self.scene, tp)
         if err:
             return Outcome("CONFIG_INVALID", err), None
         acfg, tcfg = self.cfg["approach"], self.cfg.get("transfer", {})
-        gap, dist = float(acfg["standoff_gap"]), float(acfg["approach_distance"])
+        gap, dist = stop_offset(self.cfg), float(acfg["approach_distance"])
         t_tip_ik = g.inv_tf(self.t_ik_tip)
 
         def ik_of(t_tip):
             return t_tip @ t_tip_ik
 
-        start = self.io.current_joints()
+        start = list(start) if start is not None else self.io.current_joints()
         valid, contacts = self.io.state_validity(start)
         if not valid:
             return Outcome("START_STATE_INVALID", f"起始狀態無效（碰撞：{contacts}），拒絕規劃", {"contacts": contacts}), None
@@ -337,19 +439,15 @@ class ProbeTask:
 
         for jd, yaw, tg, q_hover in cands:
             # ---- 直線接近（碰撞檢查開啟）
-            cart = self.io.cartesian(q_hover, [ik_of(tg["stop"])], float(acfg["cartesian_step"]),
-                                     float(acfg.get("velocity_scaling", 0.05)),
-                                     float(acfg.get("acceleration_scaling", 0.05)))
-            fraction = float(cart.fraction)
-            pts = cart.solution.joint_trajectory.points
-            if fraction < float(self.cfg.get("validation", {}).get("min_fraction", 0.999999)) or len(pts) < 2:
-                q_last = trajectory_joints(cart.solution, self.p.joint_names)[-1] if pts else q_hover
+            approach, qs, fraction, ecode, timing = self._approach_path(q_hover, tg, ik_of)
+            if fraction < float(self.cfg.get("validation", {}).get("min_fraction", 0.999999)) or approach is None \
+                    or len(qs) < 2:
+                q_last = qs[-1] if qs else q_hover
                 code, info = self._diagnose_partial(q_last, tg, ik_of)
-                info.update(fraction=_r(fraction, 4), error_code=error_name(cart.error_code.val))
+                info.update(fraction=_r(fraction, 4), error_code=error_name(ecode), cartesian_mode=self.cart_mode)
                 failures.append({"yaw_deg": yaw, "code": code,
                                  "reason": f"compute_cartesian_path fraction={fraction:.3f}", **info})
                 continue
-            qs = trajectory_joints(cart.solution, self.p.joint_names)
             problems, metrics = self._validate_approach(qs, tg)
             if problems:
                 failures.append({"yaw_deg": yaw, "code": "APPROACH_DEVIATION", "reason": "；".join(problems),
@@ -360,29 +458,11 @@ class ProbeTask:
                 failures.append({"yaw_deg": yaw, "code": "APPROACH_BLOCKED", "reason": "直線路徑上的狀態碰撞", **bad})
                 continue
             # ---- 轉移：起點 → 預接近點
-            transfer, used, tried = None, None, []
-            for pl in tcfg.get("planners", [{"pipeline": "ompl", "planner_id": ""}]):
-                resp = self.io.plan_joint_goal(start, q_hover, pl["pipeline"], pl.get("planner_id", ""),
-                                               float(tcfg.get("velocity_scaling", 0.3)),
-                                               float(tcfg.get("acceleration_scaling", 0.3)),
-                                               float(tcfg.get("planning_time", 5.0)), int(tcfg.get("attempts", 5)))
-                if resp.error_code.val != MoveItErrorCodes.SUCCESS:
-                    tried.append({"planner": pl, "error": error_name(resp.error_code.val)})
-                    continue
-                tq = trajectory_joints(resp.trajectory, self.p.joint_names)
-                end_err = max(abs(a - b) for a, b in zip(tq[-1], q_hover))
-                ok, bad = self._check_states(self._densify(tq, 0.02), "transfer")
-                if not ok or end_err > 1e-3:
-                    tried.append({"planner": pl, "error": "軌跡碰撞" if not ok else f"終點誤差 {end_err:.4f} rad",
-                                  "invalid": bad})
-                    continue
-                transfer, used = resp.trajectory, pl
-                break
+            transfer, used, tried = self.plan_transfer(start, q_hover)
             if transfer is None:
                 failures.append({"yaw_deg": yaw, "code": "TRANSFER_PLAN_FAILED", "reason": "所有規劃器失敗",
                                  "tried": tried})
                 continue
-            approach = cart.solution
             segments = [("transfer", transfer), ("approach", approach), ("retract", reversed_trajectory(approach))]
             if tcfg.get("return_to_start", True):
                 segments.append(("return", reversed_trajectory(transfer)))
@@ -393,6 +473,11 @@ class ProbeTask:
                 "transfer_duration_s": _r(trajectory_duration(transfer), 3),
                 "approach_duration_s": _r(trajectory_duration(approach), 3),
                 "cartesian_fraction": fraction,
+                "cartesian_mode": self.cart_mode,
+                "approach_timing": {k: (_r(v, 6) if isinstance(v, float) else v) for k, v in timing.items()},
+                "approach_mode": acfg.get("mode", "standoff"),
+                "stop_offset_m": gap,
+                "hover_height_m": _r(gap + dist, 6),
                 "rejected_candidates": failures,
             })
             plan = ProbePlan(point_name, yaw, tg, start, q_hover, segments, metrics)
@@ -441,11 +526,13 @@ class ProbeTask:
                 n = plan.targets["normal"]
                 gap = float(np.dot(d, n))
                 measured = {
-                    "tip_gap_m": gap,
-                    "gap_error_m": gap - float(self.cfg["approach"]["standoff_gap"]),
+                    "tip_gap_m": gap,     # 正值 = 板面上方間隙；負值 = 低於板面（彈簧針壓縮）
+                    "gap_error_m": gap - stop_offset(self.cfg),
                     "lateral_error_m": float(np.linalg.norm(d - gap * n)),
                     "axis_error_rad": g.rotation_error(tip[:3, :3], plan.targets["stop"][:3, :3]),
                 }
+                if self.cfg["approach"].get("mode") == "contact":
+                    measured["compression_m"] = max(0.0, -gap)
                 self.log(f"[exec] 針尖距板面 {gap * 1e3:.3f} mm，橫向誤差 {measured['lateral_error_m'] * 1e3:.4f} mm")
                 if self.on_stop is not None:
                     measured["on_stop"] = self.on_stop(q)

@@ -10,7 +10,7 @@ import time
 
 import rclpy
 from builtin_interfaces.msg import Duration as DurationMsg
-from controller_manager_msgs.srv import ListControllers
+from controller_manager_msgs.srv import ListControllers, ListHardwareComponents
 from geometry_msgs.msg import PoseStamped
 from moveit_msgs.action import ExecuteTrajectory
 from moveit_msgs.msg import (
@@ -57,7 +57,26 @@ def duration_s(d):
 
 def duration_msg(s):
     sec = int(s)
-    return DurationMsg(sec=sec, nanosec=int(round((s - sec) * 1e9)))
+    ns = int(round((s - sec) * 1e9))
+    if ns >= 1_000_000_000:
+        sec, ns = sec + 1, ns - 1_000_000_000
+    return DurationMsg(sec=sec, nanosec=ns)
+
+
+def retime_uniform(robot_trajectory, scale):
+    """把時間參數化軌跡等比放慢：t' = t / s，v' = v · s，a' = a · s²（0 < s ≤ 1）。
+
+    用於舊版 moveit_msgs（GetCartesianPath 沒有 max_velocity_scaling_factor 欄位，例如 humble 2.2.1）：
+    伺服器以全速時間參數化，客戶端再等比放慢。加速度實際比例為 s²，比要求的更保守。
+    """
+    s = float(scale)
+    if not 0.0 < s <= 1.0:
+        raise ValueError(f"scale 必須在 (0, 1]，實際 {s}")
+    for p in robot_trajectory.joint_trajectory.points:
+        p.time_from_start = duration_msg(duration_s(p.time_from_start) / s)
+        p.velocities = [float(v) * s for v in p.velocities]
+        p.accelerations = [float(a) * s * s for a in p.accelerations]
+    return robot_trajectory
 
 
 class MoveItIO(Node):
@@ -74,10 +93,13 @@ class MoveItIO(Node):
         self.get_scene_cli = self.create_client(GetPlanningScene, "/get_planning_scene")
         self.apply_scene_cli = self.create_client(ApplyPlanningScene, "/apply_planning_scene")
         self.lc_cli = self.create_client(ListControllers, profile.controller_list_service)
+        hw_srv = profile.controller_list_service.rsplit("/", 1)[0] + "/list_hardware_components"
+        self.hw_cli = self.create_client(ListHardwareComponents, hw_srv)
         self.exec_ac = ActionClient(self, ExecuteTrajectory, "/execute_trajectory")
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.marker_pub = self.create_publisher(MarkerArray, "/pcb_probe/markers", qos)
         self.exec_count = 0  # 已送出的 ExecuteTrajectory goal 數（驗收用：拒絕時必須為 0）
+        self.cartesian_scaling_mode = ""  # server：伺服器套用速度比例；client_retime：舊版 moveit_msgs，客戶端放慢
 
     # ------------------------------------------------------------ 基本
     def _on_js(self, msg):
@@ -122,6 +144,17 @@ class MoveItIO(Node):
         except RuntimeError as exc:
             return False, str(exc)
         return True, "ok"
+
+    def hardware_components(self, timeout=5.0):
+        """ros2_control 硬體元件：[{name, type, plugin, state}]。服務不可用 → RuntimeError（安全檢查視為無法確認）。"""
+        if not self.hw_cli.wait_for_service(timeout_sec=timeout):
+            raise RuntimeError(f"服務 {self.hw_cli.srv_name} 不可用，無法確認硬體是否為模擬")
+        res = self.call(self.hw_cli, ListHardwareComponents.Request())
+        out = []
+        for c in res.component:
+            plugin = getattr(c, "plugin_name", "") or getattr(c, "class_type", "")
+            out.append({"name": c.name, "type": c.type, "plugin": plugin, "state": c.state.label})
+        return out
 
     def controller_states(self):
         res = self.call(self.lc_cli, ListControllers.Request())
@@ -230,9 +263,57 @@ class MoveItIO(Node):
         req.max_step = step
         req.jump_threshold = 0.0      # 由任務自行檢查關節跳變，以便輸出明確原因
         req.avoid_collisions = True   # 碰撞檢查保持開啟
-        req.max_velocity_scaling_factor = vel
-        req.max_acceleration_scaling_factor = acc
-        return self.call(self.cart_cli, req, timeout=30.0)
+        # 新版 moveit_msgs（Mac 容器實測）由伺服器套用速度比例；舊版（2.2.1）沒有這兩個欄位 → 客戶端等比放慢
+        server_scaling = hasattr(req, "max_velocity_scaling_factor")
+        if server_scaling:
+            req.max_velocity_scaling_factor = vel
+            req.max_acceleration_scaling_factor = acc
+        res = self.call(self.cart_cli, req, timeout=30.0)
+        if not server_scaling and res.solution.joint_trajectory.points:
+            retime_uniform(res.solution, vel)
+        self.cartesian_scaling_mode = "server" if server_scaling else "client_retime"
+        return res
+
+    @staticmethod
+    def supports_cartesian_scaling():
+        """新版 moveit_msgs 的 GetCartesianPath 有 max_velocity_scaling_factor（伺服器端以低速參數化）。"""
+        return hasattr(GetCartesianPath.Request(), "max_velocity_scaling_factor")
+
+    def cartesian_chunked(self, start, t_from_ik, t_to_ik, step, sub_step=None):
+        """把直線拆成約 step 長的小段，逐段呼叫 compute_cartesian_path（碰撞檢查開啟，起點 = 上一段終點）。
+
+        回傳 (關節路徑 [start, q1, …], fraction, 最後一次的 error_code)。每段只取終點，所以輸出密度 = step，
+        不受伺服器時間參數化 / 重新取樣影響（舊版 moveit_msgs 以全速參數化，TOTG 會把 40 mm 壓成 ~5 點）。
+        """
+        a, b = t_from_ik[:3, 3], t_to_ik[:3, 3]
+        dist = float(((b - a) ** 2).sum() ** 0.5)
+        n = max(1, int(-(-dist // step)))
+        sub = sub_step or step / 4.0
+        qs = [list(start)]
+        code = MoveItErrorCodes.SUCCESS
+        for i in range(1, n + 1):
+            t = t_to_ik.copy()
+            t[:3, 3] = a + (b - a) * (i / n)
+            req = GetCartesianPath.Request()
+            req.header.frame_id = self.p.base_frame
+            req.start_state = self.robot_state(qs[-1], diff=True)
+            req.group_name = self.p.planning_group
+            req.link_name = self.p.ik_link
+            req.waypoints = [matrix_to_pose(t)]
+            req.max_step = sub
+            req.jump_threshold = 0.0
+            req.avoid_collisions = True
+            res = self.call(self.cart_cli, req, timeout=10.0)
+            code = res.error_code.val
+            pts = res.solution.joint_trajectory.points
+            if res.fraction < 0.999999 or not pts:
+                if pts and res.fraction > 0:
+                    names = list(res.solution.joint_trajectory.joint_names)
+                    qs.append([float(dict(zip(names, pts[-1].positions))[j]) for j in self.p.joint_names])
+                return qs, (i - 1 + float(res.fraction)) / n, code
+            names = list(res.solution.joint_trajectory.joint_names)
+            qs.append([float(dict(zip(names, pts[-1].positions))[j]) for j in self.p.joint_names])
+        return qs, 1.0, code
 
     # ------------------------------------------------------------ 場景
     def get_scene(self, components):

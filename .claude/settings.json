@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = \"true\" ]; then mkdir -p \"$CLAUDE_PROJECT_DIR/log\"; bash \"$CLAUDE_PROJECT_DIR/scripts/cloud_setup.sh\" --lite > \"$CLAUDE_PROJECT_DIR/log/cloud_session_start.txt\" 2>&1; tail -n 12 \"$CLAUDE_PROJECT_DIR/log/cloud_setup.txt\" 2>/dev/null; fi; exit 0",
+            "timeout": 900
+          }
+        ]
+      }
+    ]
+  }
+}

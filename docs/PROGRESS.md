@@ -1,5 +1,14 @@
 # 開發進度
 
+## GitHub 私有倉庫同步準備（2026-11-26，Windows 副本）
+
+詳見 `docs/CLOUD_SYNC.md`。
+* 盤點：專案 1.4 GB，其中 `mechanical/.venv` 905 MB、`src/agx_arm_ros` 339 MB、`third_party` 93 MB 均不入庫；Git 入庫 109 檔約 6 MB，無 ≥100 MiB 檔案（最大 0.7 MB），不需 LFS、不改寫歷史。
+* 敏感資訊：全部歷史樣式掃描無命中。
+* 新增：`.gitattributes`（`*.sh` / `*.py` 固定 LF）、`third_party.repos`（AIRBOT 釘選 commit）、`scripts/cloud_setup.sh`（雲端恢復）、`.claude/settings.json`（僅雲端觸發的 SessionStart hook）；`.gitignore` 補 `.venv/`、壓縮包、`.env` 等。
+* Windows 副本 `core.filemode=false`：先前 9 個 `scripts/*.sh` 顯示 modified 只是權限位差異。
+* 實測：`bash -n scripts/cloud_setup.sh` 通過。**未實測**：`cloud_setup.sh` 在 Claude Code Cloud 上的 `--lite` / `--ros` / `--mech`；尚未建立遠端倉庫、尚未 push（待使用者安裝 gh、登入並授權）。
+
 ## 末端執行器機械設計 v0.1（2026-11-26，CAD 與幾何驗證）
 
 使用者暫停第二階段 ROS 開發，改做 PiPER X 末端執行器（PCB 探針）機械設計。設計細節見 [END_EFFECTOR.md](END_EFFECTOR.md)。

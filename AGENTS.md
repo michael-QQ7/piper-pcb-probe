@@ -43,6 +43,12 @@
   不要用 `ros2 node list`：ros2 daemon 的快取在節點結束後仍會短暫列出舊節點。
 * 原容器備份鏡像 `piper_ws/ros:pre-phase1-backup` 不要刪除（使用者未授權）。
 
+## Claude Code Cloud
+
+雲端（`CLAUDE_CODE_REMOTE=true`）沒有 Docker：SessionStart hook 自動跑 `scripts/cloud_setup.sh --lite`
+（官方碼、`.venv`、pcb_probe 單元測試），ROS 2 用 `--ros`，CAD 用 `--mech`；執行既有腳本前 `export PIPER_IN_CONTAINER=1`。
+雲端結果屬虛擬驗證，完整驗收仍回 Mac 容器。Git 同步流程見 `docs/CLOUD_SYNC.md`；只能 push 到私有倉庫 `piper-pcb-probe`。
+
 ## 常用命令（Mac 終端機，於專案根目錄）
 
 ```bash

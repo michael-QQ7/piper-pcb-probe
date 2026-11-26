@@ -100,6 +100,11 @@ third_party/          外部參考原始碼（AIRBOT，只讀檢查，git 忽略
 docs/                 ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md、END_EFFECTOR.md
 ```
 
+## GitHub 同步與 Claude Code Cloud
+
+倉庫只含自主開發內容；官方碼由 `piper.repos` / `third_party.repos` 恢復。雲端 session 啟動時自動執行
+`scripts/cloud_setup.sh --lite`，ROS 2 / CAD 環境用 `--ros` / `--mech`。上傳、雲端開發與同步回本地的流程見 `docs/CLOUD_SYNC.md`。
+
 ## 安全規範
 
 * 目前 **禁止** 啟動 `agx_arm_ctrl` 連接真機（`start_single_agx_arm*.launch.py`）、啟用 CAN 或硬體使能。

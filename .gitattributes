@@ -1,0 +1,11 @@
+# 行尾：倉庫內一律 LF；shell / Python 在 Windows 簽出也保持 LF，避免在 Linux（容器、Claude Code Cloud）出現 \r 錯誤
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+# 二進位
+*.png binary
+*.jpg binary
+*.stl binary
+*.pdf binary

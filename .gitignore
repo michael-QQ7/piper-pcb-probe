@@ -17,3 +17,26 @@ __pycache__/
 /mechanical/.venv/
 /mechanical/vendor/agilex/manuals/
 /mechanical/export/reference/official_mesh_link6/
+# 任何位置的虛擬環境與工具快取
+.venv/
+venv/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+Thumbs.db
+# 遷移／備份壓縮包（例如 ../cloud.zip）一律不入庫，原始碼走 Git、官方碼走 *.repos
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+/cloud/
+# 憑證與本機設定（不入庫）
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json

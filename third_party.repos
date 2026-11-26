@@ -1,0 +1,12 @@
+# 外部參考原始碼（只閱讀、不編譯，見 AGENTS.md 規則 9）。不入庫，需要時以 vcstool 或 scripts/cloud_setup.sh --third-party 取回：
+#   vcs import --skip-existing --input third_party.repos third_party
+# commit 取自 2026-11-26 Windows 副本 third_party/ 的 HEAD。
+repositories:
+  AIRBOT-Play-Hardware:
+    type: git
+    url: https://github.com/DISCOVER-Robotics/AIRBOT-Play-Hardware.git
+    version: 56ea4901144bdf43ad4dcb231cff4c7bb54fc8dc
+  AIRBOT-Play-Hardware-with-Moveit2:
+    type: git
+    url: https://github.com/DISCOVER-Robotics/AIRBOT-Play-Hardware-with-Moveit2.git
+    version: 7119068de085d396a203183124ed3eba1cd4e1b9

@@ -1,0 +1,76 @@
+# PCB ↔ 機械臂基座標定結果（pcb_probe.calibration 產生）。T_base_pcb：pcb 座標系在 base 中的位姿，m / rad。
+# ⚠ synthetic: true —— 演示用合成資料（由名義位姿加雜訊產生），不是實際量測結果。
+name: pcb_demo_fiducial
+method: fiducial
+source: manual
+synthetic: true
+created: 2026-11-26T11:49:42+0000
+notes: board=boards/pcb_demo.kicad_pcb; measured=calib/pcb_demo_measured_synthetic.yaml
+t_base_pcb:
+  xyz:
+  - 0.220387889
+  - -0.039684056
+  - 0.021595627
+  rpy:
+  - -6.2315e-05
+  - 0.000159472
+  - 0.004969093
+  matrix:
+  - - 0.999987641366
+    - -0.004969082653
+    - 0.000159160547
+    - 0.220387889227
+  - - 0.004969072662
+    - 0.999987652091
+    - 6.3107026e-05
+    - -0.039684056352
+  - - -0.000159472166
+    - -6.2315366e-05
+    - 0.999999985343
+    - 0.021595627128
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+quality:
+  points: 3
+  rms_m: 1.1757982771357903e-05
+  max_m: 1.408003388000999e-05
+  singular_values_src:
+  - 0.08178450613405085
+  - 0.04447427597022874
+  - 0.0
+  condition: 1.838917089708166
+  max_rms_allowed_m: 0.0005
+  max_residual_allowed_m: 0.001
+points:
+- name: FID1
+  pcb_m:
+  - 0.005
+  - 0.005
+  - 0.0
+  base_m:
+  - 0.225373957
+  - -0.034668093
+  - 0.021594517
+  residual_m: 1.408003388000999e-05
+- name: FID2
+  pcb_m:
+  - 0.095
+  - 0.005
+  - 0.0
+  base_m:
+  - 0.315354904
+  - -0.034215163
+  - 0.021580167
+  residual_m: 7.627179281185311e-06
+- name: FID3
+  pcb_m:
+  - 0.005
+  - 0.075
+  - 0.0
+  base_m:
+  - 0.225011137
+  - 0.03535179
+  - 0.021590156
+  residual_m: 1.2582895481767152e-05

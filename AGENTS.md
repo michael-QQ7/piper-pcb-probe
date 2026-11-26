@@ -45,9 +45,10 @@
 
 ## Claude Code Cloud
 
-雲端（`CLAUDE_CODE_REMOTE=true`）沒有 Docker：SessionStart hook 自動跑 `scripts/cloud_setup.sh --lite`
-（官方碼、`.venv`、pcb_probe 單元測試），ROS 2 用 `--ros`，CAD 用 `--mech`；執行既有腳本前 `export PIPER_IN_CONTAINER=1`。
-雲端結果屬虛擬驗證，完整驗收仍回 Mac 容器。Git 同步流程見 `docs/CLOUD_SYNC.md`；只能 push 到私有倉庫 `piper-pcb-probe`。
+雲端（`CLAUDE_CODE_REMOTE=true`）：SessionStart hook 自動跑 `scripts/cloud_setup.sh --lite`（官方碼、`.venv`、pcb_probe 單元測試）。
+2026-11-26 實測：packages.ros.org 與 ROS apt 鏡像站被網路政策擋下（`--ros` 不可用），但 dockerd 已安裝、Docker Hub 可達 →
+`scripts/cloud_docker.sh`（`moveit/moveit2:humble-release`、`--network none` 容器）可完整跑 `probe_test.sh`。
+雲端結果屬虛擬驗證（amd64、MoveIt 2.5.9），完整驗收仍回 Mac 容器。Git 同步流程見 `docs/CLOUD_SYNC.md`；只能 push 到私有倉庫 `piper-pcb-probe`。
 
 ## 常用命令（Mac 終端機，於專案根目錄）
 
@@ -60,7 +61,8 @@
 ./scripts/sim.sh --stop
 ./scripts/test.sh          # 虛擬驗證 T1–T9，報告 log/test/sim_verify_*.json
 ./scripts/probe_demo.sh    # 第二階段演示：TP1 接近 / 回撤（--point / --variant blocked|far_board / --dwell / --stop）
-./scripts/probe_test.sh    # 第二階段驗收：pytest + P1–P7 + T1–T9（需無演示執行）
+./scripts/probe_test.sh    # 探針驗收：pytest + P1–P7 + S1–S8 + T1–T9（需無演示執行；--skip-seq / --skip-base）
+./scripts/sequence_demo.sh # 第三階段：KiCad 多焊盤序列（預設 dry-run；--mode sim / --sequence kicad_bottom / --points / --stop）
 ./scripts/shell.sh         # 進入容器
 ```
 
@@ -74,9 +76,16 @@ mechanical/.venv/bin/python mechanical/validate.py   # 幾何驗證，報告 log
 
 （Windows 把 `.venv/bin/python` 換成 `.venv\Scripts\python.exe`。）
 
-新增設定檔（`src/pcb_probe/config/**`）後要重新 `./scripts/build.sh --packages-select pcb_probe`
+新增設定檔（`src/pcb_probe/config/**`、`urdf/`、`launch/`）後要重新 `./scripts/build.sh --packages-select pcb_probe`
 （symlink-install 只為既有檔案建連結）；修改既有 `.py` / `.yaml` 不必重建。
-`probe_task` 的 exit code：0 完成、2 規劃階段拒絕、3 執行失敗、1 系統 / 設定錯誤。
+`probe_task` / `probe_sequence` 的 exit code：0 完成、2 規劃階段拒絕、3 執行失敗、1 系統 / 設定錯誤、4 安全聯鎖拒絕（sequence）。
+
+第三階段規則：
+* `probe_sequence` 預設 `execution.mode: dry_run`；`sim` 只有在 `/controller_manager/list_hardware_components` 全為
+  `mock_components/GenericSystem` 時才送軌跡；`hardware` 本階段一律拒絕（`safety.py`），不要為了測試而放寬。
+* 探針尺寸、TCP、彈簧行程只寫在 `config/tools/*.yaml`（URDF/Xacro 由同一份 YAML 產生）；運動程式不得寫死尺寸。
+* Mock 量測結果帶 `simulated: true`，報告與文件不得描述為硬體量測；標定檔若為合成資料必須保留 `synthetic: true`。
+* `config/boards/pcb_demo.kicad_pcb` 與 `test/data/*_pcbnew_pads.json` 由 `tools/kicad/make_demo_board.py`（需 KiCad pcbnew）產生，不要手改。
 
 在容器內也可直接執行同名腳本（`/ws/scripts/*.sh`）。直接用 docker 時：
 `docker compose exec ros bash -lc '<命令>'`（login shell 會自動 source ROS 與 `/ws/install`）。
@@ -95,11 +104,15 @@ mechanical/.venv/bin/python mechanical/validate.py   # 幾何驗證，報告 log
 
 | `/apply_planning_scene`、`/get_planning_scene` | srv | 場景物件、附著探針、ACM（pcb_probe 使用） |
 | `/check_state_validity` | srv `moveit_msgs/GetStateValidity` | 碰撞檢查與接觸物件 |
-| `/pcb_probe/markers` | topic `visualization_msgs/MarkerArray`（transient local） | PCB 座標軸、測點、接近線、狀態 |
+| `/pcb_probe/markers` | topic `visualization_msgs/MarkerArray`（transient local） | PCB 座標軸、測點、接近線、狀態、序列順序與焊盤狀態 |
+| `/pcb_probe/measurements` | topic `std_msgs/String`（JSON） | 第三階段每個焊盤的量測結果（Mock 時 `simulated: true`） |
+| `/controller_manager/list_hardware_components` | srv | 安全聯鎖：確認硬體外掛為 mock（雲端實測 `class_type` 欄位） |
 
-規劃群組 `arm`：`base_link` → `tcp_link`；關節 `joint1`…`joint6`。探針工作站以 `tcp_offset:=[0,0,0.110,0,0,0]`
-把 `tcp_link` 放在針尖；move_group 另載入 `pilz_industrial_motion_planner`（PTP 用於轉移）。
-場景物件 id 一律 `wc_` 前綴（pcb_probe 套用場景時會清掉舊的 `wc_*`）。
+規劃群組 `arm`：`base_link` → `tcp_link`；關節 `joint1`…`joint6`。探針工作站以 `tcp_offset` 把 `tcp_link` 放在針尖
+（第二階段 `probe_demo` 為 0.110 m；第三階段 `probe_v1_assumed` 為 0.120 m，用 `PROBE_TOOL=probe_v1_assumed`）；
+move_group 另載入 `pilz_industrial_motion_planner`（PTP 用於轉移）。
+場景物件 id 一律 `wc_` 前綴（pcb_probe 套用場景時會清掉舊的 `wc_*`）；探針附著物件 `wc_probe_tool`、彈簧針頭 `wc_probe_tip`。
+舊版 moveit_msgs（GetCartesianPath 沒有速度比例欄位，例如雲端映像 2.2.1）時，任務自動改用 chunked 直線路徑。
 
 ## 修改後的最低驗證
 

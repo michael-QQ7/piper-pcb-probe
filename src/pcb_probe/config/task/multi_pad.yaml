@@ -1,0 +1,38 @@
+# KiCad 多焊盤探測任務參數（與機型無關）。單位：m / rad / s。
+# 與 single_point.yaml 的差異：接觸模式（停在板面下方 = 彈簧針頭壓縮量）、TCP 線速度上限、序列內不回起點。
+approach:
+  mode: contact                # standoff：停在板面上方 standoff_gap；contact：停在板面下 contact_overtravel（彈簧針壓縮）
+  contact_overtravel: 0.0005   # 0.5 mm 壓縮（必須 ≤ 工具 compliant_tip.travel）；⚠ 假設值，依探針規格書與接觸力需求調整
+  standoff_gap: 0.002          # standoff 模式用；contact 模式時忽略
+  approach_distance: 0.025     # 安全高度：預接近點距焊盤表面 25 mm（> 演示板最高元件 C1 11 mm + 裕度）
+  cartesian_step: 0.001        # 直線路徑取樣 1 mm
+  velocity_scaling: 0.05       # 伺服器端時間參數化比例（新版 moveit_msgs）
+  acceleration_scaling: 0.05
+  max_tcp_speed: 0.010         # 沿法線接近 / 回撤的針尖線速度上限 10 mm/s（兩種模式都強制）
+  max_tcp_accel: 0.05          # 針尖線加速度上限（客戶端時間參數化用）
+  cartesian_mode: auto         # auto：伺服器支援速度比例則用 server，否則 chunked（1 mm 分段 + 客戶端時間參數化）
+  dwell_s: 0.3                 # 停在接觸點的時間（量測在此時進行）
+
+transfer:                      # 焊盤之間（上一個預接近點 → 下一個預接近點）
+  velocity_scaling: 0.3
+  acceleration_scaling: 0.3
+  planners:
+    - {pipeline: pilz_industrial_motion_planner, planner_id: PTP}
+    - {pipeline: ompl, planner_id: ""}
+  planning_time: 5.0
+  attempts: 5
+  return_to_start: false       # 序列內每點不回起點；序列結束後統一回起始姿態（sequence.return_home）
+
+yaw_candidates_deg: [0, 90, 180, 270, 45, 135, 225, 315]
+
+ik:
+  timeout: 0.1
+  attempts: 3
+
+validation:
+  min_fraction: 0.999999
+  max_line_deviation: 0.0005
+  max_orientation_deviation: 0.01
+  max_endpoint_error: 0.0005
+  max_joint_step: 0.05
+  interpolation_samples: 10

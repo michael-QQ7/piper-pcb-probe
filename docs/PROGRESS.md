@@ -1,5 +1,80 @@
 # 開發進度
 
+## 第三階段：KiCad 焊盤 → 自動探針定位與多焊盤探測序列（2026-11-26，Claude Code Cloud，虛擬 / dry-run）
+
+分支 `feature/pcb-probe-motion`（同步 `claude/piper-pcb-probe-motion-0ru2oz`），不動 `main`。設計見 [KICAD_SEQUENCE.md](KICAD_SEQUENCE.md)。
+全部在雲端以 **虛擬驗證** 完成：mock 硬體、Mock 量測、合成標定資料；**沒有任何真機、CAN、硬體量測**。
+
+### 已完成
+
+| 項目 | 內容 |
+|---|---|
+| A KiCad 解析 | `kicad_pcb.py`：KiCad 5–9 板檔 → 元件 / 焊盤 / 網路 / 正反面 / 板框 / 板厚；封裝局部 → 全域 → pcb 座標（y 翻轉、原點可選）；可探測面、篩選（萬用字元、排除原因）；JSON / CSV / SVG（`kicad_pads`）。以 KiCad 7.0.11 pcbnew API 產生演示板並逐焊盤比對 |
+| B 座標鏈與標定 | `calibration.py`：PCB → Base → Flange → TCP（`FrameChain`，world→base 雙臂預留）；基準點剛體擬合（殘差 / 條件數 / 共線與錯配拒絕）、平面、手動、TCP 樞軸標定；量測來源介面（人工 / 觸碰 / 視覺預留）；`pcb_calibrate`；場景 `pcb.pose.calibration` |
+| C 探針模型 | `tools/probe_v1_assumed.yaml`（使用者工程假設：100 mm、Ø10、法蘭→針尖 120 mm；0–20 mm 沿用 CAD v0.1 支架包絡；彈簧針頭 compliant_tip）；`urdf/probe_tool.xacro`（讀同一份 YAML）+ `arm_with_probe.urdf.xacro` + `probe_tool_view.launch.py`；離線可達性 `probe_reach`（官方 URDF + DLS IK） |
+| D 運動控制 | `probe_sequence` 節點：KiCad 焊盤 → 標定 → 排序（最近鄰 + 2-opt）→ 每點：安全高度（Pilz PTP / OMPL）→ 沿法線 ≤10 mm/s 直線接近 → 接觸（彈簧針壓縮 0.5 mm，ACM 只放行針頭↔PCB）→ 量測 → 原路回撤 → 下一點 → 回起點；預設 dry-run；sim 需 ros2_control 全為 mock；hardware 一律拒絕（exit 4） |
+| E 量測介面 | `MeasurementInterface`、`MockMeasurement`（網路模型、固定種子、開路 / 短路注入，結果 `simulated: true`）、SCPI / ADC 預留；`/pcb_probe/measurements`；接觸監測介面（虛擬 / 力 / 電流 / 開關預留） |
+| 雙臂預留 | 序列 `arms`、`assign_arms`、`MeasurementRequest.arm / probe_b`、`FrameChain.t_world_base`（未實作協同） |
+| 舊版 MoveIt 相容 | moveit_msgs 2.2.1（無 Cartesian 速度比例）：任務自動改 chunked 直線路徑（1 mm 分段 + 客戶端梯形時間律）；第一階段 T9 客戶端等比放慢 |
+| 雲端環境 | `cloud_setup.sh` 修正 vcstool（setuptools<81）；新增 `cloud_docker.sh`（Docker Hub MoveIt 2 映像、`--network none` 容器） |
+| 腳本 / 驗收 | `sequence_demo.sh`；`probe_test.sh` 新增 S1–S8；`tests/sim/verify_sequence.py` |
+
+### 實際測試結果（雲端虛擬驗證）
+
+環境：Claude Code Cloud（Ubuntu 24.04 x86_64）+ `moveit/moveit2:humble-release`（Ubuntu 22.04、Humble、MoveIt 2.5.9、
+ros2_control 2.54.0、moveit_msgs 2.2.1，amd64）容器 `--network none`。`colcon build` 5/5 套件成功。
+
+最終驗收：容器內 `./scripts/probe_test.sh`（exit 0）
+
+| 階段 | 結果 | 報告（雲端 log/，不入庫） |
+|---|---|---|
+| 單元測試（容器 Python 3.10：幾何、設定、KiCad、標定、序列邏輯、xacro 一致性） | 51/51 | `log/test/probe_unit_20261126-121120.xml` |
+| 第二階段 P1–P7（probe_demo，110 mm） | 7/7，16.8 s | `log/test/probe_verify_20261126-121120.json` |
+| 第三階段 S1–S8（probe_v1_assumed，120 mm） | 8/8，58.7 s | `log/test/seq_verify_20261126-121120.json` |
+| 第一階段 T1–T9 | 9/9，39.8 s | `log/test/sim_verify_20261126-121307.json` |
+
+另：雲端宿主機 venv（Python 3.13、無 ROS）單元測試 46 passed、1 skipped（xacro 一致性測試需 ROS）。
+
+| 測試 | 關鍵數據 |
+|---|---|
+| KiCad vs pcbnew | 37 個焊盤（演示板 32 + KiCad 5 格式 5）位置差 ≤ 4.9e-7 mm、角度差 0；板框與 pcbnew 外接矩形差 = 線寬一半 |
+| S1 | 17 個焊盤（KiCad 篩選：TP*、R1、R2、U1、C1；排除 U1.5 無網路、TP5 反面…）；標定位姿（合成）；法蘭→tcp_link = 0.120 m；KiCad TP1–TP4 = 第二階段測點；直線模式 chunked |
+| S2 | 針尖壓入 0.5 mm 有效（無接觸）；壓入 4 mm → `wc_probe_tool↔wc_pcb` 碰撞 |
+| S3 | `list_hardware_components` = `FakeSystem / mock_components/GenericSystem` → sim 放行；注入非模擬外掛 → `HARDWARE_NOT_ALLOWED`；hardware 模式拒絕、送出 0 條軌跡 |
+| S4 dry-run | 15 規劃通過、C1.1 / C1.2 `APPROACH_BLOCKED`（`wc_c1↔wc_probe_tip`）；0 條軌跡；排序路徑 274.5 → 171.1 mm；直線偏差 ≤ 0.49 µm |
+| S5 sim | TP1.1 / TP2.1 / R2.1 / U1.1：壓縮 0.500 mm、橫向 ≤ 0.1 µm、軸線 ≤ 5e-7 rad；針尖峰值 10.0 mm/s（上限 10）；回撤 = 接近反向；Mock 量測 3.3016 / −0.0026 / 1.6507 / 3.3007 V 全 pass（simulated）；C1.1 跳過；13 條軌跡；回起點關節誤差 2e-16 rad |
+| S6 反面 | 12 個反面焊盤（TP5、Q1、R3、C1、J1）全部規劃通過，工具軸 = base −z；C1 THT 從反面可達 |
+| S7 / S8 | abort 時第一點被拒絕即停止（0 軌跡）；SIG_A 開路注入 → fail 記錄、序列繼續 |
+| 完整序列（開發期） | `probe_sequence --mode sim` 17 點：15 pass、2 refused、46 條軌跡、109 s |
+| 離線可達性 | `probe_reach`：17/17 運動學可達（關節裕度 ≥ 0.54 rad、σmin ≥ 0.17）；far_board 不可達 |
+| RViz | 雲端 Xvfb + 容器 RViz 擷取 `docs/images/rviz_seq_*.jpg`（sim 6 點）；`probe_tool_view.launch.py` TF `link6→probe_tcp = (0, 0, 0.120)` |
+
+### 尚未驗證
+
+* **Mac 容器（arm64、MoveIt 2.5.10、新版 moveit_msgs）**：第三階段未在 Mac 跑過；新版走 `server` 直線模式（伺服器速度比例 + 客戶端 TCP 速度上限），雲端只測了 `chunked`。
+  需在 Mac 執行 `./scripts/build.sh && ./scripts/probe_test.sh`。
+* noVNC 中的 RViz 互動（雲端只有 Xvfb 截圖）；`joint_state_publisher_gui`（雲端映像沒有）。
+* 任何真機：探針實際尺寸、TCP、PCB 位姿（標定檔為合成資料）、接觸力、彈簧壓縮、控制器跟隨誤差、量測儀器。
+* `mechanical/`（`--mech`）在雲端未執行；AIRBOT Play 仍未實測。
+
+### 已知問題 / 限制
+
+1. 雲端映像比 Mac 舊（MoveIt 2.5.9 / moveit_msgs 2.2.1），雲端結果不等同 Mac 驗收。
+2. 接觸是幾何虛擬接觸；mock 控制器不會因接觸停止，真機需 guarded move（力 / 開關回授，介面已預留）。
+3. 元件碰撞模型仍手動填寫（KiCad 板檔沒有元件高度）。
+4. 量測全部 Mock；單臂第二接點假設為夾具接地。
+5. `docker run --network host` 與下載 micromamba 執行檔在雲端被權限分類器擋下（改用 `--network none` 容器）。
+
+### 環境變更紀錄（雲端，session 結束即消失）
+
+* 啟動雲端已安裝的 dockerd；拉 `moveit/moveit2:humble-release`；建立容器 `piper_cloud`、`piper_cloud_gui`（`--network none`）。
+* 宿主機 apt 安裝 `kicad`（7.0.11，產生演示板）、`xvfb`、`imagemagick`、`xdotool`（RViz 截圖）。
+* 未修改 `compose.yaml`、`docker/Dockerfile`、`piper.repos`；未推送 `main`。
+
+### 下一步
+
+見文末「下一階段建議（第四階段）」。
+
 ## GitHub 私有倉庫同步準備（2026-11-26，Windows 副本）
 
 詳見 `docs/CLOUD_SYNC.md`。
@@ -238,7 +313,20 @@ RViz GUI 手動驗證（經 Mac 瀏覽器 noVNC）：Goal State 選 `<random val
 4. **真機前置（需批准後才執行）**：閱讀 `agx_arm_ctrl` 與 pyAgxArm 的使能、限速、急停流程，撰寫真機安全檢查清單；以 `follow:=true` + `auto_control_gate:=true` 作為第一次上機配置。
 5. **RDK 移植**：在 RDK 上直接用 `docker/Dockerfile` 建置（移除 noVNC 部分），驗證 CAN 介面與即時性。
 
-## 下一階段建議（第三階段）
+## 下一階段建議（第四階段）
+
+1. **Mac 容器驗收**：`git pull` 後 `./scripts/build.sh && ./scripts/probe_test.sh`（新版 moveit_msgs 走 server 直線模式），
+   `./scripts/sequence_demo.sh --mode sim` 在 noVNC 檢查 RViz。
+2. **探針選型與實物參數**：選定彈簧探針 → 更新 `tools/probe_v1_assumed.yaml`（URDF 自動跟隨）與 `mechanical/params/probe_tool_v01.yaml`，
+   重建 CAD、重跑 S1–S8；以 `pivot_calibration` 做 TCP 標定。
+3. **真機前置（需使用者批准）**：無 PCB、低速空跑 TCP 驗證；觸碰基準點（`ProbeTouchFiducials`）取得真實 `T_base_pcb`；
+   實作力 / 開關接觸監測與 guarded move，之後才評估放寬 `safety.py` 的 hardware 模式。
+4. **量測後端**：選定萬用表 / ADC，實作 `MeasurementInterface`（`simulated=False`），接地參考與夾具設計。
+5. **元件碰撞模型自動化**：由 KiCad 3D 模型 / 封裝高度屬性產生元件包絡，取代手動 `components`。
+6. **雙臂**：合併兩台 PiPER X 的 URDF / SRDF 或雙 move_group 協調，`assign_arms` 分區、雙探針兩點量測（電阻 / 短路）。
+7. AIRBOT Play mock smoke test（沿用第二階段建議，需使用者同意編譯外部原始碼）。
+
+## 第二階段當時的下一階段建議（第三階段已完成第 2、3 項的虛擬部分，第 4 項完成演算法）
 
 1. **AIRBOT Play mock smoke test**：使用者同意後，在 `third_party/airbot_ws` 獨立 overlay 編譯 `airbot_play_description`、
    `airbot_play_movit_config`，啟動 `demo.launch.py`（mock），執行 `PROBE_ROBOT=airbot_play ./scripts/probe_test.sh --skip-base`。

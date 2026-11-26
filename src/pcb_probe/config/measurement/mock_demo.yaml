@@ -1,0 +1,15 @@
+# 模擬量測後端（MockMeasurement）。⚠ 所有結果都是模擬值（報告中 simulated: true），不是硬體量測。
+# 網路模型：對參考網路（reference_net，單臂時由夾具接地彈片接到 GND）的電壓；容差為絕對值。
+backend: mock
+noise_std: 0.002          # V，常態雜訊
+seed: 1                   # 固定種子 → 結果可重現
+require_contact: true     # 接觸監測未確認時不量測（status: skipped）
+short_threshold_ohm: 1.0
+nets:
+  GND:        {voltage: 0.0,  tolerance: 0.02, resistance: 0.05}
+  +3V3:       {voltage: 3.30, tolerance: 0.10, resistance: 1200.0}
+  VIN:        {voltage: 5.00, tolerance: 0.25, resistance: 3300.0}
+  SIG_A:      {voltage: 1.65, tolerance: 0.15, resistance: 10000.0}
+  SIG_B:      {voltage: 0.00, tolerance: 0.10, resistance: 4700.0}
+  /MCU/RESET: {voltage: 3.30, tolerance: 0.15, resistance: 10000.0}
+faults: {}                # 故障注入，例如 {SIG_A: open} 或 {VIN: short}

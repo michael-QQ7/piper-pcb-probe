@@ -30,6 +30,13 @@ tcp:
   mode: launch_arg
   launch_arg: tcp_offset
 
+# 機型描述（離線可達性分析 probe_reach 與探針 URDF/Xacro 用，不經 MoveIt）。只讀官方 URDF，不修改。
+description:
+  package: agx_arm_description
+  urdf: agx_arm_urdf/piper_h/urdf/piper_h_description.urdf
+  xacro_arm_type: piper_h           # urdf/arm_with_probe.urdf.xacro 的 arm_type 參數
+  home_joints: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # 官方 initial_positions.yaml（mock 啟動姿態）
+
 launch:
   package: agx_arm_moveit
   file: launch/demo.launch.py

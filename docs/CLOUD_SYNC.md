@@ -55,19 +55,29 @@ git merge --ff-only origin/main         # Mac 若有自己的新 commit，改用
 `.claude/settings.json` 的 SessionStart hook 只在 `CLAUDE_CODE_REMOTE=true`（雲端）時執行
 `scripts/cloud_setup.sh --lite`，本機不受影響。內容：
 
-| 模式 | 做什麼 | 狀態 |
+| 模式 | 做什麼 | 狀態（2026-11-26 雲端實測，Ubuntu 24.04 / x86_64 / Python 3.13） |
 |---|---|---|
-| `--lite`（hook 預設） | `/ws` 連結、`.venv`（numpy / pyyaml / pytest / vcstool）、依 `piper.repos` 取回官方碼、pcb_probe 單元測試 | 語法檢查通過；雲端未實測 |
-| `--ros` | Ubuntu 22.04 用 apt 安裝 Humble（清單取自 Dockerfile）；其他發行版用 RoboStack；然後 colcon build | 未實測；需網路可達 packages.ros.org 或 conda-forge |
-| `--mech` | `mechanical/.venv` + build + validate | 未實測；cadquery-ocp 需對應 Python 版本的 wheel |
+| `--lite`（hook 預設） | `/ws` 連結、`.venv`（numpy / pyyaml / pytest / vcstool）、依 `piper.repos` 取回官方碼、pcb_probe 單元測試 | **可用**。首次實測 vcstool 因 setuptools ≥ 81 移除 `pkg_resources` 而取不到官方碼，已改鎖 `setuptools<81`；官方碼 `747d072` / submodule `680fa92` 與釘選一致 |
+| `--ros` | Ubuntu 22.04 用 apt 安裝 Humble；其他發行版用 RoboStack；然後 colcon build | **不可用**：雲端是 Ubuntu 24.04（非 jammy）、packages.ros.org 與 ROS apt 鏡像站被網路政策擋下；RoboStack 需下載 micromamba 執行檔，被本機權限分類器擋下 |
+| `--mech` | `mechanical/.venv` + build + validate | 未實測 |
 | `--third-party` | 取回 AIRBOT 參考碼（只閱讀） | 未實測 |
+| `scripts/cloud_docker.sh`（新） | 啟動已安裝的 dockerd、拉 `moveit/moveit2:humble-release`、`--network none` 容器掛載倉庫、colcon build、`probe_test.sh` | **可用**：完整跑完 unit + P1–P7 + S1–S8 + T1–T9（見 PROGRESS.md 第三階段） |
 
-雲端沒有 Docker：執行既有 `scripts/*.sh` 前 `export PIPER_IN_CONTAINER=1`。雲端驗證屬於**虛擬驗證**，
+雲端執行既有 `scripts/*.sh` 時：在 `cloud_docker.sh` 的容器內自動視為容器（`/.dockerenv`）；直接在雲端主機執行則先
+`export PIPER_IN_CONTAINER=1`。雲端驗證屬於**虛擬驗證**（amd64、MoveIt 2.5.9 / moveit_msgs 2.2.1，比 Mac 容器略舊），
 不等同 Mac 容器實測，更不等同真機；正式驗收仍以 Mac 容器 `./scripts/probe_test.sh` 為準。
+
+雲端 Docker 注意事項（實測）：
+* `docker run --network host` 會被權限分類器擋下；用 `--network none`（ROS 2 在容器內走 loopback，`ROS_LOCALHOST_ONLY=1`）。
+* 映像版本：MoveIt 2.5.9、ros2_control 2.54.0、moveit_msgs 2.2.1（GetCartesianPath 沒有速度比例欄位 → pcb_probe 自動用 chunked 直線路徑；
+  第一階段 T9 改為客戶端等比放慢）。缺 `topic_tools`、`warehouse_ros_sqlite`、`ros2controlcli`（官方 launch 實際未使用，不影響）。
+* RViz 截圖：宿主機 `apt install xvfb imagemagick`、`Xvfb :99`，另建一個 `--network none` 容器只多掛 `/tmp/.X11-unix`（`DISPLAY=:99`），
+  以 `import -window root -display :99` 擷取（docs/images/rviz_seq_*.jpg 即此方式產生）。
+* KiCad 7.0.11 可由 Ubuntu archive `apt install kicad` 取得（`tools/kicad/make_demo_board.py` 需要 pcbnew）。
 
 ## 4. 雲端開發完成後同步回本地
 
-雲端 session 會在自己的分支（例如 `claude/…`）提交並 push，不直接動 `main`。
+雲端 session 會在自己的分支（例如 `claude/…`，或使用者指定的 `feature/…`）提交並 push，不直接動 `main`。
 
 ```bash
 git fetch origin

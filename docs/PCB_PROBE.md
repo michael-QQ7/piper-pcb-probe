@@ -1,5 +1,8 @@
 # PCB 單測點探針任務（第二階段，虛擬 mock）
 
+> 第三階段（KiCad 焊盤擷取、標定、多焊盤探測序列、量測介面）見 [KICAD_SEQUENCE.md](KICAD_SEQUENCE.md)；
+> 本文件的單測點任務、設定檔與拒絕條件在第三階段共用（`ProbeTask.plan_target`）。
+
 本文件說明 `src/pcb_probe` 的座標系、設定檔、動作流程、拒絕條件，以及**上機前必須實物標定的參數**。
 目前全部只在虛擬機械臂（`mock_components/GenericSystem`）上驗證，**不代表真機行為**。
 
@@ -64,6 +67,8 @@ RViz：<http://localhost:6080/vnc.html?autoconnect=1&resize=remote>。演示會�
 | `APPROACH_DEVIATION` | 針尖偏離直線 > 0.5 mm、姿態 > 0.01 rad、關節跳變 > 0.05 rad、終點誤差 > 0.5 mm | 2 |
 | `TRANSFER_PLAN_FAILED` | 所有規劃器都找不到無碰撞轉移路徑 | 2 |
 | `EXECUTION_FAILED` | 執行時控制器回報失敗 | 3 |
+| `HARDWARE_NOT_ALLOWED` / `SAFETY_CHECK_FAILED` | （第三階段序列）非模擬硬體、hardware 模式、無法確認硬體 | 4 |
+| `CONTACT_NOT_DETECTED` | （第三階段序列）到達接觸點但接觸監測未確認 | 3 |
 
 拒絕時不送出任何軌跡（報告中 `motion.trajectories_sent = 0`）。
 

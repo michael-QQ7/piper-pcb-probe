@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  官方機械臂 URDF（agx_arm_description，只讀、不修改）+ PCB 探針工具。用於 RViz / TF 檢視、幾何一致性測試與日後真機描述；
+  MoveIt 規劃仍用官方 demo（tcp_offset + 附著碰撞物件，兩者由同一份工具 YAML 產生，測試確認一致）。
+
+    xacro arm_with_probe.urdf.xacro arm_type:=piper_x tool:=probe_v1_assumed flange:=link6
+    ros2 launch pcb_probe probe_tool_view.launch.py tool:=probe_v1_assumed
+
+  arm_type / flange 由機型設定 config/robots/<robot>.yaml 的 description.xacro_arm_type / moveit.flange_link 提供
+  （probe_tool_view.launch.py 會自動帶入）。
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="arm_with_pcb_probe">
+  <xacro:arg name="arm_type" default="piper_x"/>
+  <xacro:arg name="flange" default="link6"/>
+  <xacro:arg name="tool" default="probe_v1_assumed"/>
+  <xacro:arg name="tool_file" default="$(find pcb_probe)/config/tools/$(arg tool).yaml"/>
+
+  <xacro:include filename="$(find agx_arm_description)/agx_arm_urdf/$(arg arm_type)/urdf/$(arg arm_type)_description.urdf"/>
+  <xacro:include filename="$(find pcb_probe)/urdf/probe_tool.xacro"/>
+
+  <xacro:pcb_probe_tool parent="$(arg flange)" tool_file="$(arg tool_file)"/>
+</robot>

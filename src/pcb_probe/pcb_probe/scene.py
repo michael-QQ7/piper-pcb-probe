@@ -17,6 +17,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 from . import geometry as g
 
 PROBE_OBJECT_ID = "wc_probe_tool"
+PROBE_TIP_ID = "wc_probe_tip"      # 彈簧針頭（工具有 compliant_tip 時才建立）；接觸模式只放行它與 PCB 接觸
 OBJECT_PREFIX = "wc_"
 
 
@@ -77,6 +78,26 @@ def probe_attached_object(tool, profile):
     return aco
 
 
+def probe_tip_attached_object(tool, profile):
+    """彈簧針頭段（針尖往法蘭方向 compliant_tip.length）。沒有 compliant_tip → None。"""
+    ct = tool.compliant_tip
+    if ct is None:
+        return None
+    tip_z = float(tool.tip_xyz_rpy[2])
+    co = CollisionObject()
+    co.header.frame_id = profile.flange_link
+    co.id = PROBE_TIP_ID
+    co.pose.orientation.w = 1.0
+    co.primitives.append(SolidPrimitive(type=SolidPrimitive.CYLINDER, dimensions=[ct.length, ct.radius]))
+    co.primitive_poses.append(matrix_to_pose(g.make_tf(None, [0.0, 0.0, tip_z - ct.length / 2])))
+    co.operation = CollisionObject.ADD
+    aco = AttachedCollisionObject()
+    aco.link_name = profile.flange_link
+    aco.object = co
+    aco.touch_links = list(profile.tool_touch_links) + [PROBE_OBJECT_ID]
+    return aco
+
+
 def removal_diff(existing_world_ids, existing_attached_ids, frame_id):
     """移除先前由本工具建立的物件（id 以 wc_ 開頭），其他物件不動。"""
     ps = PlanningScene()
@@ -113,6 +134,10 @@ def addition_diff(scene, tool, profile):
         ps.object_colors.append(_color(obj.id, obj.color))
     ps.robot_state.attached_collision_objects.append(probe_attached_object(tool, profile))
     ps.object_colors.append(_color(PROBE_OBJECT_ID, tool.color))
+    tip = probe_tip_attached_object(tool, profile)
+    if tip is not None:
+        ps.robot_state.attached_collision_objects.append(tip)
+        ps.object_colors.append(_color(PROBE_TIP_ID, [0.95, 0.85, 0.2, 1.0]))
     return ps
 
 
@@ -158,14 +183,14 @@ def _pt(v):
     return Point(x=float(v[0]), y=float(v[1]), z=float(v[2]))
 
 
-def markers(scene, frame_id, stamp, target=None, targets=None, status=""):
+def markers(scene, frame_id, stamp, target=None, targets=None, status="", sequence=None):
     """PCB 座標軸、全部測點（球 + 名稱）、目標測點的法線、預接近點與接近直線、狀態文字。
 
     文字只用 ASCII（容器內 RViz 字型沒有中文字形），且不含空白。
     """
     arr = MarkerArray()
     counters = {}   # 每個 namespace 固定編號，重送時以 ADD 取代舊標記
-    for ns in ("pcb_frame", "test_points", "target", "status"):
+    for ns in ("pcb_frame", "test_points", "target", "status", "sequence"):
         # RViz 2 的 DELETEALL 依 namespace 清除（實測），逐一清除後再加入
         clr = Marker()
         clr.header.frame_id = frame_id
@@ -199,19 +224,44 @@ def markers(scene, frame_id, stamp, target=None, targets=None, status=""):
     lab.color = _rgba(1, 1, 1)
     lab.text = "pcb"
 
+    seq = sequence or {}
+    state_col = {"pass": (0.2, 0.9, 0.2), "fail": (1.0, 0.2, 0.2), "refused": (0.9, 0.2, 0.9),
+                 "planned": (0.3, 0.7, 1.0), "error": (1.0, 0.5, 0.0)}
+    many = len(scene.test_points) > 12
     for name, tp in scene.test_points.items():
         p = t[:3, :3] @ np.asarray(tp.xyz) + t[:3, 3]
         is_target = name == target
         s = new("test_points", Marker.SPHERE)
         s.pose.position = _pt(p)
-        d = 0.004 if is_target else 0.0025
+        d = 0.004 if is_target else (0.0015 if many else 0.0025)
         s.scale = Vector3(x=d, y=d, z=d)
-        s.color = _rgba(1.0, 0.85, 0.0) if is_target else _rgba(0.9, 0.9, 0.9)
+        st = (seq.get("states") or {}).get(name)
+        if is_target:
+            s.color = _rgba(1.0, 0.85, 0.0)
+        elif st in state_col:
+            s.color = _rgba(*state_col[st])
+        else:
+            s.color = _rgba(0.9, 0.9, 0.9)
+        if many and not is_target:
+            continue
         txt = new("test_points", Marker.TEXT_VIEW_FACING)
         txt.pose.position = _pt(p + np.array([0, 0, 0.008]))
         txt.scale.z = 0.006
         txt.color = s.color
         txt.text = name
+
+    order = seq.get("order") or []
+    pts = []
+    for name in order:
+        if name in scene.test_points:
+            tp = scene.test_points[name]
+            n = t[:3, :3] @ np.asarray(tp.normal)
+            pts.append(t[:3, :3] @ np.asarray(tp.xyz) + t[:3, 3] + n * 0.003)
+    if len(pts) > 1:
+        path = new("sequence", Marker.LINE_STRIP)
+        path.points = [_pt(v) for v in pts]
+        path.scale.x = 0.0006
+        path.color = _rgba(1.0, 0.55, 0.0, 0.8)
 
     if target and targets:
         p, n = targets["surface"], targets["normal"]
@@ -232,7 +282,11 @@ def markers(scene, frame_id, stamp, target=None, targets=None, status=""):
         st = new("status", Marker.TEXT_VIEW_FACING)
         st.pose.position = _pt(origin + t[:3, :3] @ np.array([scene.board_size[0] + 0.05, scene.board_size[1] / 2, 0.09]))
         st.scale.z = 0.014
-        ok = status.startswith("OK") or status.startswith("PLAN OK") or status.startswith("RUN")
-        st.color = _rgba(0.3, 1.0, 0.3) if ok else _rgba(1.0, 0.3, 0.3)
+        if status.startswith(("REFUSED", "FAIL")):
+            st.color = _rgba(1.0, 0.3, 0.3)          # 拒絕 / 失敗：紅
+        elif status.startswith("DONE") and "refused=0" not in status:
+            st.color = _rgba(1.0, 0.85, 0.2)         # 序列完成但有被拒絕的焊盤：黃
+        else:
+            st.color = _rgba(0.3, 1.0, 0.3)
         st.text = status.replace(" ", "_")   # RViz 2（humble）文字標記遇空白只顯示其中一個詞（實測），改用底線
     return arr

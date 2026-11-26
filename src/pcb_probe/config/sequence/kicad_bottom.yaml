@@ -1,0 +1,27 @@
+# KiCad 演示板反面（翻面放置）探測序列：驗證反面焊盤座標、法線與 THT 反面可達性。
+name: kicad_bottom
+description: "KiCad 演示板翻面：TP5、Q1、R3 與 C1 / J1 的 THT 焊盤（反面）"
+
+tool: probe_v1_assumed
+scene: pcb_kicad_bottom
+variant: nominal
+task: multi_pad
+measurement: mock_demo
+order: nearest_2opt
+measurement_kind: voltage
+reference_net: GND
+
+execution:
+  mode: dry_run
+  on_refuse: skip
+  return_home: true
+
+safety:
+  allowed_sim_plugins: [mock_components/GenericSystem]
+  allow_hardware: false
+
+contact:
+  monitor: simulated
+
+arms:
+  - {id: arm0, robot: piper_x}

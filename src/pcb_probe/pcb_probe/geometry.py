@@ -190,6 +190,7 @@ class UrdfChain:
         root = ET.fromstring(urdf_xml)
         by_child = {}
         self.limits = {}
+        self.vel_limits = {}
         for j in root.findall("joint"):
             child = j.find("child").get("link")
             origin = j.find("origin")
@@ -200,6 +201,8 @@ class UrdfChain:
             lim = j.find("limit")
             if lim is not None and j.get("type") in ("revolute", "prismatic"):
                 self.limits[j.get("name")] = (float(lim.get("lower")), float(lim.get("upper")))
+            if lim is not None and lim.get("velocity") is not None:
+                self.vel_limits[j.get("name")] = float(lim.get("velocity"))
             by_child[child] = {
                 "name": j.get("name"), "type": j.get("type"),
                 "parent": j.find("parent").get("link"),

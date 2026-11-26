@@ -1,0 +1,112 @@
+{
+ "kicad_version": "7.0.11",
+ "file": "legacy_v5.kicad_pcb",
+ "board_thickness_mm": 1.2,
+ "edge_bbox_mm": [
+  34.975,
+  49.975,
+  100.025,
+  80.025
+ ],
+ "footprints": [
+  {
+   "ref": "J2",
+   "layer": "F.Cu",
+   "x": 90.0,
+   "y": 60.0,
+   "angle_deg": -90.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 90.0,
+     "y": 60.0,
+     "angle_deg": 270.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.7,
+      1.7
+     ]
+    },
+    {
+     "number": "2",
+     "x": 87.46,
+     "y": 60.0,
+     "angle_deg": 270.0,
+     "net": "Net-(R1-Pad2)",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.7,
+      1.7
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "R1",
+   "layer": "F.Cu",
+   "x": 60.0,
+   "y": 70.0,
+   "angle_deg": 30.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 59.209752,
+     "y": 70.45625,
+     "angle_deg": 30.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.025,
+      1.4
+     ]
+    },
+    {
+     "number": "2",
+     "x": 60.790248,
+     "y": 69.54375,
+     "angle_deg": 30.0,
+     "net": "Net-(R1-Pad2)",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.025,
+      1.4
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "TP9",
+   "layer": "B.Cu",
+   "x": 70.0,
+   "y": 75.0,
+   "angle_deg": 180.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 70.0,
+     "y": 75.0,
+     "angle_deg": 180.0,
+     "net": "Net-(R1-Pad2)",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      1.0,
+      1.0
+     ]
+    }
+   ]
+  }
+ ]
+}

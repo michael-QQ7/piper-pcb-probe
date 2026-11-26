@@ -1,6 +1,7 @@
 # 系統架構（PiPER X PCB 自動化電氣檢測系統）
 
-> 本文件描述目前已落地的部分（第一階段：單臂虛擬環境；第二階段：單測點探針任務；末端執行器 CAD v0.1）與規劃中的分層。
+> 本文件描述目前已落地的部分（第一階段：單臂虛擬環境；第二階段：單測點探針任務；末端執行器 CAD v0.1；
+> 第三階段：KiCad 焊盤擷取、座標標定、多焊盤探測序列、量測介面）與規劃中的分層。
 > 標記 **[已實作]** 的部分已有實際測試，**[規劃]** 的部分尚未開發。
 
 ## 1. 執行環境
@@ -33,11 +34,15 @@ Mac (Apple M2, arm64) ── Docker Desktop (linux/arm64 VM)
 ┌──────────────────────────────────────────────────────────────┐
 │ 應用層      PCB 檢測流程 UI / 報表                     [規劃] │
 ├──────────────────────────────────────────────────────────────┤
-│ 任務決策    檢測任務排程、雙臂協調、故障處理            [規劃] │
+│ 任務決策    雙臂協調、故障處理                          [規劃，介面預留] │
+│             多焊盤探測序列 probe_sequence（排序 / dry-run / sim / 安全聯鎖）[已實作，虛擬] │
 │             單測點探針任務 pcb_probe（接近 / 回撤 / 拒絕）[已實作] │
 ├──────────────────────────────────────────────────────────────┤
-│ 測量        電氣量測儀器驅動（萬用表/探針）              [規劃] │
-│ 感知        相機標定、PCB 定位、測試點辨識              [規劃] │
+│ 測量        MeasurementInterface + MockMeasurement      [已實作，Mock] │
+│             萬用表 / ADC 驅動、真實接觸監測（力 / 電流 / 開關）[規劃，介面預留] │
+│ 設計資料    KiCad .kicad_pcb 焊盤擷取（正反面、網路）   [已實作] │
+│ 標定        PCB↔基座（基準點 / 平面 / 手動）、TCP 樞軸  [已實作，演算法；真機量測待做] │
+│ 感知        相機標定、PCB 視覺定位                      [規劃，VisionFiducials 預留] │
 │ 工作站模型  工作台 / PCB / 夾具 / 探針碰撞模型、PCB 座標系 [已實作，演示值] │
 ├──────────────────────────────────────────────────────────────┤
 │ 運動規劃    MoveIt 2 move_group（OMPL / Pilz / KDL IK） [已實作] │
@@ -124,6 +129,60 @@ probe_task / verify_probe_task.py
 | 任務驗收 | `tests/sim/verify_probe_task.py` | 是（探針工作站） | P1–P7：場景 / TCP、碰撞檢查有效、正常接近回撤、其他測點、障礙拒絕、不可達拒絕、板外測點 |
 | 回歸 | `tests/sim/verify_single_arm.py` | 是（預設 demo） | 第一階段 T1–T9 |
 
+## 4B. 第三階段：KiCad 多焊盤探測序列（`src/pcb_probe`）[已實作，虛擬 / dry-run]
+
+細節見 [KICAD_SEQUENCE.md](KICAD_SEQUENCE.md)。所有新模組與第二階段共用 `ProbeTask`（規劃 / 驗證 / 拒絕 / 執行），
+不改變第二階段行為（P1–P7 不變）。
+
+### 4B.1 座標轉換鏈
+
+```
+PCB（KiCad 焊盤，pcb 座標）──T_base_pcb（calib/*.yaml 或手動）──► base ──T_base_flange(q)──► link6 ──T_flange_tip（tools/*.yaml）──► probe TCP
+world ──T_world_base_i──► base_i（雙臂預留）
+```
+
+### 4B.2 模組
+
+| 模組 | 需要 ROS | 職責 |
+|---|---|---|
+| `kicad_pcb.py` / `kicad_viz.py` / `kicad_cli.py` | 否 | `.kicad_pcb`（KiCad 5–9）→ 焊盤（全域 / pcb 座標、角度、網路、正反面、可探測面）、篩選、JSON / CSV / SVG |
+| `calibration.py` / `calibration_cli.py` | 否 | 剛體 / 平面 / 手動標定、TCP 樞軸標定、`FrameChain`、量測來源介面（觸碰 / 視覺預留） |
+| `config.py`（擴充） | 否 | 場景 `pcb.kicad`、`pcb.pose.calibration`；工具 `compliant_tip` / `assumptions`；任務 `contact` 模式；序列、量測設定 |
+| `trajectory.py` | 否 | 直線接近的梯形時間律（TCP 線速度 / 加速度、關節速度上限） |
+| `ordering.py` | 否 | 最近鄰 + 2-opt 排序、雙臂焊盤分配（預留） |
+| `safety.py` | 否 | 執行模式 dry_run / sim / hardware、ros2_control 硬體外掛聯鎖、接觸監測介面 |
+| `measurement.py` | 否 | `MeasurementInterface`、`MockMeasurement`（simulated 標記、故障注入）、SCPI / ADC 預留 |
+| `reach.py` / `reach_cli.py` | 否 | 官方 URDF + DLS 數值 IK 的離線可達性（不含碰撞） |
+| `task.py`（擴充） | 是 | `plan_target`（任意測點、串接起點）、contact 停止偏移、`plan_transfer`、chunked 直線路徑 |
+| `moveit_io.py`（擴充） | 是 | `cartesian_chunked`、`hardware_components`、舊版 moveit_msgs 相容（`retime_uniform`） |
+| `sequence.py` / `sequence_cli.py` | 是 | `probe_sequence` 節點：排序 → 安全聯鎖 → 逐點規劃 / 執行 → 接觸 + 量測 → 回起點；報告 |
+| `urdf/probe_tool.xacro`、`urdf/arm_with_probe.urdf.xacro`、`launch/probe_tool_view.launch.py` | xacro | 探針 URDF（與工具 YAML 同源）、TF、RViz 檢視 |
+
+### 4B.3 資料流（sim 模式，每個焊盤）
+
+```
+probe_sequence
+  ├─ /controller_manager/list_hardware_components   全部 mock_components/GenericSystem 才放行（否則 exit 4）
+  ├─ /apply_planning_scene    場景（含 KiCad 板）+ wc_probe_tool + wc_probe_tip；ACM：base↔table、tip↔pcb（contact 模式）
+  ├─ /compute_ik              停止 / 預接近位姿（yaw 候選）
+  ├─ /compute_cartesian_path  server：一次；chunked：1 mm 一段（舊版 moveit_msgs）
+  ├─ /plan_kinematic_path     焊盤之間轉移（Pilz PTP → OMPL）、序列結束回起點
+  ├─ /check_state_validity    逐點 / 內插碰撞檢查、拒絕時的接觸物件
+  ├─ /execute_trajectory      transfer → approach →（settle、ContactMonitor、MeasurementInterface）→ retract
+  ├─ /pcb_probe/measurements  std_msgs/String（JSON，simulated: true）
+  └─ /pcb_probe/markers       焊盤狀態（pass / refused …）、探測順序路徑、目標法線
+```
+
+### 4B.4 測試分層（新增）
+
+| 層 | 檔案 | 需要 ROS | 內容 |
+|---|---|---|---|
+| 單元 | `test/test_kicad_pcb.py` | 否 | 與 KiCad pcbnew 逐焊盤比對、原點、正反面、篩選、KiCad 5/8 格式、匯出 |
+| 單元 | `test/test_calibration.py` | 否 | 剛體 / 平面 / 樞軸標定、退化與錯配拒絕、FrameChain、演示標定檔 |
+| 單元 | `test/test_sequence_logic.py` | 否 | 設定整合、排序、量測、安全聯鎖、接觸監測、時間律、離線 IK |
+| 單元 | `test/test_probe_urdf.py` | xacro | 探針 URDF = 工具 YAML = 官方 MoveIt tcp_link |
+| 序列驗收 | `tests/sim/verify_sequence.py` | 是 | S1–S8（見 KICAD_SEQUENCE.md 第 9 節） |
+
 ## 4A. 末端執行器機械設計（`mechanical/`）[已實作，CAD 與幾何驗證]
 
 與 ROS 執行環境分開：在宿主機專案內 venv 以 CadQuery（OpenCascade）建模，不進容器。細節見 [END_EFFECTOR.md](END_EFFECTOR.md)。
@@ -151,9 +210,10 @@ build.py → export/   validate.py → log/mechanical/validate_*.json
 ├── docker/                    Dockerfile、supervisord、fluxbox、pip 版本鎖定
 ├── piper.repos                官方原始碼版本鎖定（vcstool）
 ├── src/agx_arm_ros/           官方驅動（agx_arm_ctrl / msgs / description / moveit）+ agx_arm_urdf 子模組
-├── src/pcb_probe/             自建：探針任務（pcb_probe/*.py、launch/、config/robots|tools|scenes|task、test/）
-├── scripts/                   up / shell / setup_sources / build / sim / test / probe_demo / probe_test
-├── tests/sim/                 虛擬驗證腳本（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7）
+├── src/pcb_probe/             自建：探針任務（pcb_probe/*.py、launch/、urdf/、config/robots|tools|scenes|task|boards|calib|measurement|sequence、test/）
+├── scripts/                   up / shell / setup_sources / build / sim / test / probe_demo / probe_test / sequence_demo / cloud_setup / cloud_docker
+├── tests/sim/                 虛擬驗證腳本（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7；verify_sequence.py：S1–S8）
+├── tools/kicad/               演示板產生器（需要 KiCad pcbnew，非執行期依賴）
 ├── mechanical/                末端執行器 CAD（params/、piper_ee/、build.py、validate.py、export/、vendor/；.venv 與手冊 PDF git 忽略）
 ├── third_party/               外部參考原始碼（AIRBOT，只讀，git 忽略）
 ├── docs/                      ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md、END_EFFECTOR.md、images/

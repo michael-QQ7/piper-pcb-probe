@@ -1,8 +1,8 @@
 # PiPER X PCB 自動化電氣檢測系統（piper_ws）
 
 基於兩台 AgileX PiPER X 六軸機械臂的 PCB 自動化電氣檢測系統開發工作空間。
-目前處於 **第二階段：單臂單測點探針任務（虛擬）**，只做虛擬機械臂驗證，不連接真機、不做硬體使能。
-第一階段（單臂虛擬環境）已完成；第二階段之後插入了 **末端執行器機械設計 v0.1**（`mechanical/`，只到 CAD 與幾何驗證）。
+目前處於 **第三階段：KiCad 焊盤 → 自動探針定位與多焊盤探測序列（虛擬 / dry-run）**，只做虛擬機械臂驗證，
+不連接真機、不做硬體使能；量測為 Mock。第一、二階段（單臂虛擬環境、單測點探針）與 **末端執行器機械設計 v0.1**（`mechanical/`）已完成。
 進度見 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
 * 開發主機：Apple M2 Mac（arm64）+ Docker Desktop
@@ -49,6 +49,25 @@ cd /Users/q/piper_ws
 
 ![TP1](docs/images/rviz_probe_tp1_stop.png)
 
+## 第三階段：KiCad 多焊盤探測序列（虛擬 / dry-run）
+
+從 KiCad 板檔讀出焊盤（元件、焊盤、網路、正反面），經 PCB↔基座標定轉到機械臂座標，逐點「安全高度 → 沿法線低速接近 →
+接觸（彈簧針壓縮）→ 模擬量測 → 抬升 → 下一點」。預設 dry-run（只規劃不動手臂）；`--mode sim` 先確認 ros2_control 全是
+mock 硬體才送軌跡；真機模式本階段一律拒絕。
+
+```bash
+./scripts/sequence_demo.sh                    # dry-run：17 個焊盤逐點規劃與驗證（C1 焊盤在元件本體下 → 拒絕）
+./scripts/sequence_demo.sh --mode sim         # 模擬執行 + Mock 量測（RViz 看到逐點接近 / 回撤、焊盤狀態著色）
+./scripts/sequence_demo.sh --sequence kicad_bottom   # 板子翻面、探測反面焊盤
+./scripts/probe_test.sh                       # 驗收：unit + P1–P7 + S1–S8 + T1–T9
+```
+
+不需要 ROS 的工具：`python3 -m pcb_probe.kicad_cli`（焊盤 JSON / CSV / SVG）、`pcb_probe.calibration_cli`（基準點標定）、
+`pcb_probe.reach_cli`（離線可達性）。探針尺寸目前是**工程假設**（100 mm、Ø10、法蘭→針尖 120 mm），集中在
+`src/pcb_probe/config/tools/probe_v1_assumed.yaml`。設計、座標鏈、安全聯鎖、需實物確認的參數見 [docs/KICAD_SEQUENCE.md](docs/KICAD_SEQUENCE.md)。
+
+![KiCad pads](docs/images/kicad_demo_pads.png)
+
 ## 末端執行器機械設計（CAD）
 
 PiPER X 末端探針執行器 v0.1 的參數化 CAD（CadQuery），匯出 STEP 給 SolidWorks。兩版：經官方法蘭（建議）/ 直鎖 J6 輸出端。
@@ -74,7 +93,9 @@ mechanical/.venv/bin/python mechanical/validate.py   # 幾何驗證（介面 vs 
 | `scripts/sim.sh [--detach] [--headless] [--stop] [--status] [--probe]` | Mac / 容器 | 官方 `agx_arm_moveit demo.launch.py`，預設 `arm_type:=piper_x`；`--probe` 改啟動探針工作站（TCP 在針尖） |
 | `scripts/test.sh [--colcon]` | Mac / 容器 | 單臂虛擬驗證（T1–T9），報告寫入 `log/test/` |
 | `scripts/probe_demo.sh [--point TPn] [--variant v] [--plan-only] [--dwell s] [--headless] [--stop]` | Mac / 容器 | 單測點探針演示，報告寫入 `log/probe/` |
-| `scripts/probe_test.sh [--rviz] [--skip-base]` | Mac / 容器 | 第二階段驗收（需無演示執行），報告寫入 `log/test/` |
+| `scripts/probe_test.sh [--rviz] [--skip-seq] [--skip-base]` | Mac / 容器 | 探針驗收 unit + P1–P7 + S1–S8 + T1–T9（需無演示執行），報告寫入 `log/test/` |
+| `scripts/sequence_demo.sh [--sequence s] [--mode dry_run\|sim] [--points …] [--max-points N] [--headless] [--stop]` | Mac / 容器 | 第三階段 KiCad 多焊盤序列演示，報告 `log/probe/seq_*.json/.csv/.svg` |
+| `scripts/cloud_docker.sh up\|build\|test\|exec\|stop` | 雲端 | Claude Code Cloud：Docker Hub MoveIt 2 映像 + 無網路容器跑 ROS 驗收 |
 
 環境變數：`ARM_TYPE`（預設 `piper_x`）、`EFFECTOR_TYPE`（預設 `none`，可用 `agx_gripper`）；
 探針腳本用 `PROBE_ROBOT`（`piper_x` 預設，另有 `piper`、`piper_l`、`piper_h` 已實測，`airbot_play` 未實測）、`PROBE_TOOL`。
@@ -92,22 +113,25 @@ compose.yaml          Docker Compose
 docker/               Dockerfile、supervisord.conf、fluxbox、requirements.txt
 piper.repos           官方原始碼版本鎖定
 src/agx_arm_ros/      官方 ROS 2 驅動（vcstool 管理，不納入本倉庫 git）
-src/pcb_probe/        自建：PCB 探針任務（與機型無關的任務邏輯 + config/robots|tools|scenes|task）
+src/pcb_probe/        自建：PCB 探針任務（任務邏輯、KiCad、標定、序列、量測；config/robots|tools|scenes|task|boards|calib|measurement|sequence；urdf/）
 scripts/              標準化啟動 / 編譯 / 測試 / 演示腳本
-tests/sim/            虛擬驗證程式（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7）
+tests/sim/            虛擬驗證程式（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7；verify_sequence.py：S1–S8）
+tools/kicad/          演示板產生器（KiCad pcbnew，非執行期依賴）
 mechanical/           末端執行器參數化 CAD（params/、piper_ee/、build.py、validate.py、export/、vendor/agilex/SOURCES.md）
 third_party/          外部參考原始碼（AIRBOT，只讀檢查，git 忽略）
-docs/                 ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md、END_EFFECTOR.md
+docs/                 ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、KICAD_SEQUENCE.md、ROBOT_MODELS.md、END_EFFECTOR.md、CLOUD_SYNC.md
 ```
 
 ## GitHub 同步與 Claude Code Cloud
 
 倉庫只含自主開發內容；官方碼由 `piper.repos` / `third_party.repos` 恢復。雲端 session 啟動時自動執行
-`scripts/cloud_setup.sh --lite`，ROS 2 / CAD 環境用 `--ros` / `--mech`。上傳、雲端開發與同步回本地的流程見 `docs/CLOUD_SYNC.md`。
+`scripts/cloud_setup.sh --lite`；雲端沒有 ROS apt 來源時，用 `scripts/cloud_docker.sh`（Docker Hub 的 MoveIt 2 映像、
+`--network none` 容器）跑完整虛擬驗收（2026-11-26 實測）。上傳、雲端開發與同步回本地的流程見 `docs/CLOUD_SYNC.md`。
 
 ## 安全規範
 
 * 目前 **禁止** 啟動 `agx_arm_ctrl` 連接真機（`start_single_agx_arm*.launch.py`）、啟用 CAN 或硬體使能。
+* `probe_sequence` 預設 dry-run；sim 模式只在 ros2_control 全為 `mock_components/GenericSystem` 時送軌跡；hardware 模式一律拒絕。
 * noVNC 只綁定 `127.0.0.1:6080`，VNC 無密碼，不要改成 `0.0.0.0`。
 * 不推送到遠端倉庫，除非取得授權。
 

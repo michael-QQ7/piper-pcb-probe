@@ -1,0 +1,42 @@
+# 第三階段：反面探測場景。同一塊 KiCad 演示板「翻面」放在支撐架上（反面朝上），探針從上方接觸反面焊盤。
+#
+# pcb 座標系不變（原點板左下角、z = 正面外法線）；翻面 = 繞 pcb x 軸轉 180°（rpy [π, 0, 0]）：
+#   反面焊盤在 pcb 座標 z = −板厚、法線 −z → 轉到 base 後法線朝上，探針一樣由上往下接近。
+#   正面元件（C1、J1、U1）在 pcb 座標 z > 0 → 翻面後懸在板子下方的支撐架之間，探針碰不到。
+#   THT 焊盤（C1、J1）在反面同樣可探測：正面被元件本體擋住的焊盤，翻面後可達。
+# ⚠ 位姿為演示值（手動），未標定；反面沒有基準點時可用 THT 焊盤或板角做觸碰標定。
+name: pcb_kicad_bottom
+description: "單臂、KiCad 演示板翻面（反面朝上）"
+
+table:
+  id: wc_table
+  size: [1.20, 0.90, 0.04]
+  xyz: [0.40, 0.0, -0.02]
+  rpy: [0.0, 0.0, 0.0]
+  color: [0.55, 0.55, 0.55, 1.0]
+
+pcb:
+  # 板子佔 base 的 x 0.22–0.32、y −0.04–0.04；反面（朝上）在 z = 0.020 + 0.0016 = 0.0216
+  pose:
+    xyz: [0.22, 0.04, 0.020]
+    rpy: [3.141592653589793, 0.0, 0.0]
+  board:
+    id: wc_pcb
+    color: [0.05, 0.45, 0.15, 1.0]
+  kicad:
+    file: boards/pcb_demo.kicad_pcb
+    origin: board_lower_left
+    select:
+      refs: ["TP5", "Q1", "R3", "C1", "J1"]
+      side: bottom
+  components:   # 正面元件（翻面後在板子下方）
+    - {id: wc_c1, type: cylinder, radius: 0.004, height: 0.011, xyz: [0.035, 0.060, 0.0055], color: [0.15, 0.15, 0.6, 1.0]}
+    - {id: wc_j1, type: box, size: [0.012, 0.020, 0.009], xyz: [0.085, 0.025, 0.0045], color: [0.1, 0.1, 0.1, 1.0]}
+
+fixture:        # 支撐架：兩條沿板長的支撐條，在 pcb 座標正面側（翻面後在板子下方），高 20 mm
+  - {id: wc_support_front, type: box, size: [0.110, 0.006, 0.020], xyz: [0.050, 0.002, 0.010], color: [0.75, 0.4, 0.1, 1.0]}
+  - {id: wc_support_back,  type: box, size: [0.110, 0.006, 0.020], xyz: [0.050, 0.078, 0.010], color: [0.75, 0.4, 0.1, 1.0]}
+
+variants:
+  nominal:
+    description: "翻面放置"

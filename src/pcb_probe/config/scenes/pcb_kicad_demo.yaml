@@ -1,0 +1,51 @@
+# 第三階段工作站場景：測點由 KiCad 板檔自動擷取，PCB 位姿由基準點標定檔提供。單位 m / rad。
+#
+# 與第二階段 pcb_demo.yaml 同一塊演示板與夾具（boards/pcb_demo.kicad_pcb 由 tools/kicad/make_demo_board.py 以
+# KiCad pcbnew 產生，TP1–TP4 / C1 / J1 位置與 pcb_demo.yaml 一致）。差異：
+#   * test_points ← KiCad 焊盤（名稱 REF.PAD，例如 TP1.1、R2.2），含網路、板面、封裝資訊
+#   * pcb.pose    ← calib/pcb_demo_fiducial.yaml（FID1–FID3 三點剛體標定；⚠ 目前是合成資料，不是實測）
+#   * board.size  ← KiCad 板框與板厚（若另外填寫則必須一致）
+name: pcb_kicad_demo
+description: "單臂、KiCad 演示板（正面朝上）、基準點標定位姿"
+
+table:
+  id: wc_table
+  size: [1.20, 0.90, 0.04]
+  xyz: [0.40, 0.0, -0.02]
+  rpy: [0.0, 0.0, 0.0]
+  color: [0.55, 0.55, 0.55, 1.0]
+
+pcb:
+  pose:
+    calibration: calib/pcb_demo_fiducial.yaml      # T_base_pcb；改回手動：{xyz: [...], rpy: [...]}
+  board:
+    id: wc_pcb
+    size: [0.100, 0.080, 0.0016]                     # 與 KiCad 板框 / 板厚核對（容差 0.2 mm）
+    color: [0.05, 0.45, 0.15, 1.0]
+  kicad:
+    file: boards/pcb_demo.kicad_pcb
+    origin: board_lower_left                         # pcb 座標原點 = 板框左下角（與碰撞模型一致，不可改）
+    select:                                          # 探測哪些焊盤（萬用字元）；排除原因寫進報告
+      refs: ["TP*", "R1", "R2", "U1", "C1"]          # C1 為 THT 電容，正面焊盤在本體下方 → 預期被碰撞檢查拒絕
+      side: top                                      # 探針從正面接觸
+      pad_types: [smd, thru_hole]
+      require_net: true                              # 排除無網路 / unconnected-*（U1.5）
+  # 板上高元件（簡化碰撞模型；與 pcb_demo.yaml 相同）
+  components:
+    - {id: wc_c1, type: cylinder, radius: 0.004, height: 0.011, xyz: [0.035, 0.060, 0.0055], color: [0.15, 0.15, 0.6, 1.0]}
+    - {id: wc_j1, type: box, size: [0.012, 0.020, 0.009], xyz: [0.085, 0.025, 0.0045], color: [0.1, 0.1, 0.1, 1.0]}
+    - {id: wc_u1, type: box, size: [0.0039, 0.0049, 0.00175], xyz: [0.055, 0.062, 0.000875], rpy: [0, 0, 0.7853981634], color: [0.12, 0.12, 0.12, 1.0]}
+
+fixture:
+  - {id: wc_fixture_plate, type: box, size: [0.130, 0.110, 0.020], xyz: [0.050, 0.040, -0.0116], color: [0.3, 0.3, 0.35, 1.0]}
+  - {id: wc_clamp_left,  type: box, size: [0.010, 0.090, 0.005], xyz: [-0.002, 0.040, 0.0025], color: [0.75, 0.4, 0.1, 1.0]}
+  - {id: wc_clamp_right, type: box, size: [0.010, 0.090, 0.005], xyz: [0.102, 0.040, 0.0025], color: [0.75, 0.4, 0.1, 1.0]}
+
+variants:
+  nominal:
+    description: "正常場景（標定位姿）"
+  nominal_pose:
+    description: "不用標定檔，改用第二階段的名義位姿（比較標定前後）"
+    pcb_pose:
+      xyz: [0.22, -0.04, 0.0216]
+      rpy: [0.0, 0.0, 0.0]

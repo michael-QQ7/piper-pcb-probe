@@ -22,7 +22,7 @@
    （第二階段時被本機權限設定擋下，見 `docs/ROBOT_MODELS.md`）。
 10. 機型專屬名稱（規劃群組、末端 link、控制器、launch 參數）只能寫在 `src/pcb_probe/config/robots/*.yaml`，
     任務程式（`src/pcb_probe/pcb_probe/task.py`）不得出現機型名稱。
-11. 機械設計（`mechanical/`）的官方介面尺寸必須標 `status`（`manual` 手冊標註 / `mesh` 官方網格量得 / `pending` 待確認）與來源；
+11. 機械設計（`mechanical/`）的官方介面尺寸必須標 `status`（`manual` 手冊標註 / `mesh` 官方網格量得 / `code` 官方原始碼 / `pending` 待確認）與來源；
     手冊與網格都沒有的值一律 `pending`，不可自行假設。官方 STEP 目前不存在（見 `mechanical/vendor/agilex/SOURCES.md`），
     下載的廠商檔案放 `mechanical/vendor/`（PDF 不進 git）並在 SOURCES.md 記錄網址與 SHA-256。
 8. 文件與回報使用中文，保留必要英文術語。

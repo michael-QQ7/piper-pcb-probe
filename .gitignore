@@ -16,3 +16,4 @@ __pycache__/
 # 機械設計（mechanical/）：專案內虛擬環境、官方手冊 PDF（以 fetch_vendor.py 重新下載）
 /mechanical/.venv/
 /mechanical/vendor/agilex/manuals/
+/mechanical/export/reference/official_mesh_link6/

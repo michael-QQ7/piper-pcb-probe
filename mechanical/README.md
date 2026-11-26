@@ -43,13 +43,16 @@ mechanical/
 ├── piper_ee/                      params / geom / interface / probe_tool / assembly / checks
 ├── build.py  validate.py  fetch_vendor.py
 ├── requirements.txt               版本鎖定（Windows x64 + Python 3.11.6 實測）
-├── export/                        匯出結果（納入 git）：reference/、flange/、direct/
+├── piper_ee/frames.py             URDF 獨立 FK、SDK 修正 DH 比對（J6 末端座標系）
+├── piper_ee/drawings.py           帶尺寸示意圖（剖面取自 3D 模型）
+├── export/                        匯出結果（納入 git）：reference/、flange/、direct/、drawings/
+│                                  （reference/official_mesh_link6/ 為官方網格轉 link6 座標，git 忽略）
 └── vendor/agilex/                 SOURCES.md（納入 git）；manuals/*.pdf（git 忽略）
 ```
 
 ## 規則
 
 * 座標一律用 URDF `link6`（原點 = J6 輸出端安裝面中心，z 朝工具），單位 mm。
-* 新增或修改官方介面尺寸時，必須寫 `status`（manual / mesh / pending）與 `source`；手冊與網格都沒有的值寫 `pending`、`value: null`，
+* 新增或修改官方介面尺寸時，必須寫 `status`（manual / mesh / code / pending）與 `source`；手冊與網格都沒有的值寫 `pending`、`value: null`，
   不可自行假設。
 * 機型或探針專屬內容只放 `params/*.yaml`；第二階段的 `src/pcb_probe/config/` 不由本目錄自動修改。

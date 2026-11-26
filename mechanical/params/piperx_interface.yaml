@@ -6,6 +6,7 @@
 # 每個尺寸都標 source / status：
 #   status: manual   手冊有標註（以手冊為準）
 #           mesh     手冊沒標註數值，由官方 URDF 網格（agx_arm_urdf）量得，並與手冊圖面形狀一致；製造前請實物確認
+#           code     取自官方原始碼（URDF/xacro、SDK 常數），非機械圖面
 #           pending  待確認：手冊沒有、網格也量不出（或兩者矛盾），不得當成已知值使用
 # source 代號（詳見 mechanical/vendor/agilex/SOURCES.md）：
 #   MX55 = PiPER X 用户手册(CN) 第 55 頁圖（頁題「8.4 法兰尺寸」，實際為 J6 末端安裝面）
@@ -14,6 +15,10 @@
 #   MX5  = PiPER X 用户手册(CN) 第 5 頁規格表
 #   L6 / L5 / FL = agx_arm_urdf（commit 680fa92）piper_x/meshes/link6.stl、link5.stl、flange.stl
 #   GR   = agx_arm_urdf piper_x/urdf/piper_x_with_gripper_description.xacro
+#   GM   = agx_arm_urdf agx_gripper/meshes/gripper_base.stl（官方二指夾爪底座）
+#   MX57 = PiPER X 用户手册(CN) 第 57 頁圖（頁題「8.6 示教器尺寸」，第一張實為夾爪尺寸圖）
+#   MX19 = PiPER X 用户手册(CN) 第 19 頁（J6 零點設定步驟）
+#   SDK  = pyAgxArm（commit d90e234，本工程 docker/Dockerfile 釘選）pyAgxArm/api/constants.py 的 ROBOT_MDH_PRESET["piper_x"]
 
 j6_output:            # J6 旋轉輸出端（link6）
   face_z: {value: 0.0, status: mesh, source: L6, note: "URDF link6 原點即安裝面；L6 網格頂面相對 link6 傾斜 0.32°（±0.17 mm），屬網格/URDF 誤差，見 docs/END_EFFECTOR.md"}
@@ -34,6 +39,9 @@ j6_output:            # J6 旋轉輸出端（link6）
     pcd: {value: 24.25, status: manual, source: MX55}
     phi0: {value: -11.87, status: mesh, source: L6, note: "與 M3 相差 30°（MX55 標 30°）"}
     step: 120.0
+    relief_d: {value: 5.0, status: mesh, source: L6, note: "Ø4 精孔深約 3.05 mm，其下為 Ø5 孔（深 > 10），銷不會頂底，但超過 3 mm 的部分沒有支撐"}
+  m3_full_depth: {value: 5.3, status: mesh, source: L6, note: "Ø2.5 全徑深約 5.3 mm，再往下為鑽尖（約到 6.2）；手冊 ↓5 為螺紋深"}
+  center_bore_d: {value: 9.0, status: mesh, source: L6, note: "中心孔 Ø9（往下 Ø11），用途不明，設計不使用"}
 
 j6_housing:           # J6 殼體端面（link5，不隨 J6 轉動；以下角度為 joint6 = 0 時）
   face_z: {value: -0.78, status: mesh, source: L5, note: "輸出端面比殼體端面高 0.78 mm"}
@@ -108,5 +116,44 @@ flange:               # 官方法蘭（夾爪／示教器用；以 6 顆 M3×8 �
     phi_start: {value: 88.05, status: mesh, source: FL, note: "槽端圓心角；MX56 標 105°/120° 但參考線不明"}
     span: {value: 243.84, status: mesh, source: FL, note: "逆時針；端圓心之間"}
   install_rotation: {value: -26.88, status: mesh, source: "L6+FL", note: "使法蘭沉頭孔對準輸出端 M3 的轉角（法蘭座標 → link6），另有 ±60°×n 五種裝法；實際方位由安裝與 J6 歸零決定"}
-  urdf_mass_kg: {value: 0.04, status: mesh, source: GR, note: "xacro flange_link inertial"}
-  gripper_seat_z: {value: 4.5, status: mesh, source: GR, note: "官方夾爪 gripper_base 相對 flange_link 的 z"}
+  urdf_mass_kg: {value: 0.04, status: code, source: GR, note: "xacro flange_link inertial"}
+  gripper_seat_z: {value: 4.5, status: code, source: GR, note: "官方夾爪 gripper_base 相對 flange_link 的 z"}
+
+gripper:              # 官方二指夾爪與法蘭的配合部分（只取介面；本體只作外形參考）
+  # 夾爪自身座標：GR 中 gripper_base 位於 flange_link（= link6）z = 4.5；下表 z 已換成 link6 座標
+  spigot_d: {value: 40.0, status: mesh, source: GM, note: "背蓋止口，網格 Ø39.94–40.03（網格為名目值，公差未知）"}
+  spigot_bottom_z: {value: 4.5, status: mesh, source: "GR+GM"}
+  spigot_top_z: {value: 10.5, status: mesh, source: "GR+GM", note: "止口長 6；肩面（夾爪本體底）貼法蘭頂面 z=10.5"}
+  spigot_bore_d: {value: 24.0, status: mesh, source: GM, note: "止口中空"}
+  flat_dist: {value: 18.02, status: mesh, source: GM, note: "D 面，與法蘭 D 面同側（法蘭座標 180°）"}
+  radial_taps:
+    count: 4
+    drill_d: {value: 2.5, status: mesh, source: GM, note: "M3 底孔，z 範圍 5.75–8.25（link6）"}
+    z: {value: 7.0, status: mesh, source: "GR+GM", note: "= 法蘭徑向孔 z（FL），兩個官方網格互相印證"}
+    phi0: {value: 45.0, status: mesh, source: GM, note: "法蘭座標（D 面法向 180°）"}
+    step: 90.0
+  body_d: {value: 57.0, status: manual, source: MX57, note: "GM 本體 r=28.5 一致"}
+  body_h: {value: 48.0, status: manual, source: MX57, note: "圖上 Ø57 本體段高 48（含法蘭與否，圖面基準不明）"}
+  total_len: {value: 140.0, status: manual, source: MX57, note: "圖面總長 140，量測基準不明；GR 指尖在 link6 z=142.5"}
+  urdf_yaw: {value: 90.0, status: code, source: GR, note: "GR 的 gripper_base_joint yaw=90° 與 flange.stl D 面方位不一致（URDF 顯示問題）"}
+
+j6_zero:              # J6 零點與限位（手冊程序）
+  procedure: {value: "裝好法蘭與夾爪/示教器後，旋轉到限位位置，按上位機「設置 J6 關節零點」，再回零核對零點標示", status: manual, source: MX19}
+  spec_range_deg: {value: 165.0, status: manual, source: MX5, note: "±165°"}
+  urdf_range_deg: {value: 170.0, status: code, source: "piper_x_description.urdf", note: "±2.967 rad"}
+  slot_mech_range_deg: {value: null, status: pending, note: "由 FL 槽角推算約 247°（約 ±123°），未經 AgileX 確認"}
+  without_flange: {value: null, status: pending, note: "direct 版不裝法蘭/限位螺栓時 J6 零點如何設定，手冊未說明"}
+
+ros_frame:            # ROS 模型中的 J6 末端參考座標系
+  flange_link: {value: link6, status: code, source: "agx_arm_moveit/config/agx_arm.urdf.xacro", note: "piper 系列 flange_link = link6；tcp_link 以 tcp_offset 掛在 link6 下"}
+  tcp_offset_parent: {value: link6, status: code, source: "agx_arm_ros docs/tcp_offset/TCP_OFFSET.md", note: "tcp_offset = 工具中心相對『法蘭盤中心』（link6）"}
+  sdk_mdh:            # pyAgxArm 的修正 DH（d, a, alpha, theta_offset），單位 m / rad；^{i-1}T_i = Rx(alpha) Tx(a) Rz(theta) Tz(d)
+    value:
+      - [0.123, 0.0, 0.0, 3.141592653589793]
+      - [0.0, 0.0, 1.5707963267948966, 0.13578661580515886]
+      - [0.0, 0.28502999999999995, 0.0, 2.8380798966679794]
+      - [0.0, 0.27364, 0.0, 0.08063421144213803]
+      - [0.0, 0.07465999999999999, -1.5707963267948966, 1.5707963267948966]
+      - [0.03526, 0.0, 1.5707963267948966, 0.0]
+    status: code
+    source: SDK

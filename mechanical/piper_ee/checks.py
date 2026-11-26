@@ -489,3 +489,109 @@ def check_assembly_step(path: Path, n_expected: int, total_volume: float) -> dic
     vol = sum(g.volume(s) for s in solids)
     ok = len(solids) == n_expected and abs(vol - total_volume) <= 1e-6 * total_volume
     return result("S2", "組合件 STEP 重讀", ok, f"{path.name}：{len(solids)}/{n_expected} 個實體，總體積差 {vol - total_volume:+.4f} mm³")
+
+
+# ---------------------------------------------------------------- 夾爪、螺釘嚙合、座標系
+
+
+def check_gripper_vs_flange(ip: dict) -> dict:
+    """官方夾爪網格（gripper_base.stl）的止口與徑向攻牙孔 vs 法蘭參數：兩個官方網格互相印證。"""
+    import trimesh
+    from trimesh.intersections import mesh_plane
+
+    gr, f = ip["gripper"], ip["flange"]
+    seat = get(gr, "spigot_bottom_z")
+    m = trimesh.load(str(URDF_DIR / "agx_gripper" / "meshes" / "gripper_base.stl"), force="mesh")
+    m.apply_scale(1000.0)
+    # 徑向孔 z 範圍：在 45° 對角線附近的壁內是否有切面點
+    zs = np.arange(0.5, 5.75, 0.05)
+    hole_z = []
+    for z in zs:
+        P = mesh_plane(m, [0, 0, 1], [0, 0, z]).reshape(-1, 3)
+        r = np.hypot(P[:, 0], P[:, 1])
+        a = np.degrees(np.arctan2(P[:, 1], P[:, 0]))
+        if ((r > 12.5) & (r < 19.5) & (np.abs((a % 90) - 45) < 8)).any():
+            hole_z.append(z)
+    hz = (min(hole_z) + max(hole_z)) / 2.0 + seat if hole_z else float("nan")
+    hd = (max(hole_z) - min(hole_z)) if hole_z else float("nan")
+    # 孔的方位：壁內網格頂點到「過軸心、方位 φ、高度 hz 的水平線」的距離 ≈ 孔半徑者最多的 φ
+    V = np.asarray(m.vertices)
+    rv = np.hypot(V[:, 0], V[:, 1])
+    W = V[(rv > 11.8) & (rv < 20.2) & (V[:, 2] > 0.5) & (V[:, 2] < 4.5)] - np.array([0, 0, hz - seat])
+    r_hole = get(gr, "radial_taps.drill_d") / 2.0
+    phis = np.arange(0.0, 360.0, 0.5)
+    score = []
+    for p in phis:
+        u = np.array([math.cos(math.radians(p)), math.sin(math.radians(p)), 0.0])
+        t = W @ u
+        d = np.linalg.norm(W - np.outer(t, u), axis=1)
+        score.append(int(((np.abs(d - r_hole) < 0.03) & (t > 0)).sum()))
+    score = np.array(score)
+    centers: list[float] = []
+    for i in np.argsort(score)[::-1]:
+        if all(abs((phis[i] - c + 180) % 360 - 180) > 20 for c in centers):
+            centers.append(float(phis[i]))
+        if len(centers) == 4:
+            break
+    centers.sort()
+    want = g.pattern(get(f, "radial_holes.phi0"), f["radial_holes"]["step"], f["radial_holes"]["count"])
+    dphi = max(min(abs((c - w + 180) % 360 - 180) for w in want) for c in centers)
+    # 止口外徑、D 面、長度
+    P = mesh_plane(m, [0, 0, 1], [0, 0, 4.0]).reshape(-1, 3)
+    rr = np.hypot(P[:, 0], P[:, 1])
+    od = 2 * rr.max()
+    flat = -P[:, 0].min()
+    zmin = m.bounds[0, 2] + seat
+    dz = abs(hz - get(f, "radial_holes.z"))
+    ok = dz < 0.1 and dphi < 1.0 and abs(od - get(f, "bore_d")) < 0.1 and abs(flat - get(f, "flat_dist")) < 0.1 and abs(zmin - seat) < 0.05
+    return result(
+        "M7", "官方夾爪止口 / 徑向孔 vs 法蘭模型", ok,
+        f"夾爪徑向孔 z={hz:.2f}（法蘭 {get(f, 'radial_holes.z')}）、孔高 {hd:.2f}、方位偏差 {dphi:.2f}°；止口 Ø{od:.2f}、D 面 {flat:.2f}、底 z={zmin:.2f}",
+        {"hole_z": hz, "hole_height": hd, "hole_phi": centers, "spigot_od": od, "flat": flat, "spigot_bottom_z": zmin},
+    )
+
+
+def check_engagement(ip: dict, tp: dict) -> list[dict]:
+    """各螺釘有效嚙合長度（鋼螺絲 / 鋁母材建議 ≥ 1.5d = 4.5 mm）。"""
+    f = ip["flange"]
+    out_depth = get(ip, "j6_output.m3_taps.depth")
+    web = get(f, "web_thickness")
+    wall = (get(f, "outer_d") - get(f, "bore_d")) / 2.0
+    e1 = 8.0 - web  # 官方法蘭 → J6：M3×8 沉頭（全長含頭）
+    e2 = 14.0 - wall  # 工具 → 法蘭：M3×14 沉頭徑向
+    tap2 = get(tp, "adapter_flange.radial_tap_depth")
+    e3 = 8.0 - get(tp, "adapter_direct.screw_web")  # direct：M3×8 內六角
+    e4 = (get(tp, "boss.d") - get(tp, "tube.od")) / 2.0  # 止付螺絲穿過軸套壁
+    return [
+        result("E2", "嚙合：法蘭→J6（M3×8 沉頭，官方）", 4.5 <= e1 <= out_depth - 0.3, f"{e1:.1f} mm（J6 螺紋深 {out_depth}；底板厚 {web}）"),
+        result("E3", "嚙合：工具→法蘭（M3×14 沉頭，徑向）", e2 >= 4.5 and e2 <= tap2 - 0.5, f"{e2:.1f} mm 吃入底座（法蘭壁 {wall:.1f}；底座攻牙深 {tap2}）"),
+        result("E4", "嚙合：direct 底座→J6（M3×8 內六角）", 4.5 <= e3 <= out_depth - 0.3, f"{e3:.1f} mm（J6 螺紋深 {out_depth}）"),
+        result("E5", "嚙合：探針桿止付螺絲（M3）", e4 >= 3.0, f"軸套壁 {e4:.1f} mm（止付螺絲只承受夾持力）"),
+    ]
+
+
+def check_frames(ip: dict, tb_layout: dict | None = None) -> list[dict]:
+    from . import frames
+
+    mdh = ip["ros_frame"]["sdk_mdh"]["value"]
+    cmp = frames.compare_urdf_sdk(mdh)
+    T = cmp["T_link6_sdkflange"]
+    rot_err = float(np.abs(T[:3, :3] - np.eye(3)).max())
+    off = T[:3, 3] * 1000.0
+    ok = cmp["max_dev"] < 1e-6 and rot_err < 1e-6
+    ch = frames.piper_x_chain()
+    T0 = ch.fk([0.0] * 6)
+    axis = frames.joint6_axis_in_link6()
+    res = [
+        result(
+            "R1", "URDF link6 vs SDK（pyAgxArm）法蘭座標", ok,
+            f"{cmp['n']} 組隨機姿態：兩者只差常數平移 ({off[0]:+.3f}, {off[1]:+.3f}, {off[2]:+.3f}) mm、姿態相同（殘差 {cmp['max_dev']:.1e}）",
+            {"offset_mm": off.tolist(), "rot_err": rot_err, "max_dev": cmp["max_dev"]},
+        ),
+        result(
+            "R2", "J6 末端參考座標（零位）", abs(abs(axis[2]) - 1.0) < 1e-9,
+            f"joint6 軸 = link6 {axis}；q=0 時 link6 原點在 base_link ({T0[0, 3] * 1000:.2f}, {T0[1, 3] * 1000:.2f}, {T0[2, 3] * 1000:.2f}) mm，z 軸 ({T0[0, 2]:.4f}, {T0[1, 2]:.4f}, {T0[2, 2]:.4f})",
+            {"T_base_link6_q0": T0.tolist(), "chain": [j["name"] for j in ch.joints]},
+        ),
+    ]
+    return res

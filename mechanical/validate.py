@@ -80,6 +80,9 @@ def main() -> int:
     res.append(checks.check_manual_relations(ip))
     res.extend(checks.check_interface_vs_mesh(ip))
     res.append(checks.check_flange_vs_mesh(ip, interface.flange_ref_local(ip)))
+    res.append(checks.check_gripper_vs_flange(ip))
+    res.extend(checks.check_frames(ip))
+    res.extend(checks.check_engagement(ip, tp))
     for r in res:
         r["variant"] = "interface"
     for v in probe_tool.VARIANTS:

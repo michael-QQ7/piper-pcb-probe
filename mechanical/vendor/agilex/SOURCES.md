@@ -40,6 +40,11 @@ PiPER 標準版手冊第 35 頁的末端安裝面圖（2×Ø4 +0.02/+0.04 ↓4�
 | L5 | `meshes/link5.stl`（以 `joint6` origin `xyz=(0,-0.035,0) rpy=(π/2,0,0)` 轉到 link6 座標） | 殼體端面 z=−0.78、內孔 Ø44、孔位絕對角度 |
 | FL | `meshes/flange.stl`（PiPER 全系列共用，MD5 相同） | 法蘭未標註的位置：徑向孔 z=7、45°+90°k；限位槽深 4、圓心角 88.05°→331.89° |
 | GR | `urdf/piper_x_with_gripper_description.xacro` | `flange_link` 質量 0.04 kg；夾爪座 `gripper_base` 在法蘭上 z=4.5 mm |
+| GM | `../agx_gripper/meshes/gripper_base.stl` | 官方夾爪背蓋止口 Ø40×6、中空 Ø24、D 面 18.02、4×M3 徑向底孔（z=6.98、45°+90°k），印證法蘭徑向孔 |
+
+另外：`agx_arm_moveit/config/agx_arm.urdf.xacro`（`tcp_link` 掛在 `link6`）、`docs/tcp_offset/TCP_OFFSET.md`（tcp_offset 相對法蘭盤中心）；
+pyAgxArm（<https://github.com/agilexrobotics/pyAgxArm>，commit `d90e234`，即 `docker/Dockerfile` 釘選版本）
+`pyAgxArm/api/constants.py` 的 `ROBOT_MDH_PRESET["piper_x"]`（修正 DH，已抄入 `params/piperx_interface.yaml` 的 `ros_frame.sdk_mdh`）。
 
 網格與手冊交叉核對（`mechanical/validate.py` 的 M1–M6 每次重跑）：孔位偏差 ≤ 13 µm、孔徑偏差 ≤ 2 µm、
 手冊相對角度差 ≤ 0.01°；依法蘭圖建出的實體與 `flange.stl` 體積差 0.012%。
@@ -51,6 +56,8 @@ PiPER 標準版手冊第 35 頁的末端安裝面圖（2×Ø4 +0.02/+0.04 ↓4�
 * AgileX Global Document Center：PiPER-X 只有 User Manual 與 Product Brochure。
 * 松灵官网下载中心「机械臂系列」：PIPER-X 只有用户手册。
 * GitHub `agilexrobotics` 名下所有公開倉庫（含 `agx_arm_urdf`、`piper_ros`、`piper_sdk`、`agx_arm_sim` 等）：只有 STL / DAE / OBJ 網格，沒有 STEP / IGES。
+* 第三方 / 社群：`syswonder/primitive-agilex-piper_with_linkerhand-description-rbnx` 有 PiPER（標準版）+ LinkerHand 的 `adapter.stl`（MulanPSL-2.0，STL）；
+  MakerWorld「PiPER workstation」是底座與相機桿列印件（作者註明工具法蘭尺寸未公開）；`KnightOrNot/agilex-adapters` 是 LeRobot 軟體轉接層。皆非官方、非 PiPER X 工具側 STEP，未使用。
 * 經銷商頁面（例如 AIFIT Lab）列出 `AgileX_PiPERX_Robotic_Arm_STP.zip`、`AgileX_Flange.STP`，但不是 AgileX 官方來源，**未下載、未使用**；MyBotShop 頁面寫法蘭 STEP「可索取」。
 
 因此本工程的介面參考件與法蘭是依手冊圖面重建（未標註處以官方網格量測補足，並逐項標 `status`）。

@@ -15,6 +15,9 @@
 | CAD 環境 | 專案內 venv `mechanical/.venv`：CadQuery 2.5.2 / OCP 7.7.2，`requirements.txt` 鎖版本（Python 3.11.6） |
 | 模型 | J6 介面參考件、官方法蘭（依手冊圖）、探針末端執行器 v0.1 兩版（flange：插官方法蘭；direct：直鎖 J6），共用 Ø12 探針桿 + 黃銅錐形針座，TCP = 法蘭面外 110 mm |
 | 匯出 | `mechanical/export/`：組合件與單件 STEP（link6 座標、零件命名、固定時間戳）、STL、BOM、預覽圖、第二階段格式的候選碰撞模型（未安裝到 pcb_probe） |
+| 夾爪 / 座標系（補充） | 官方夾爪網格背蓋止口與徑向孔印證法蘭；ROS J6 末端座標 = `link6`，`tcp_offset` 相對 link6；SDK 法蘭 = link6 沿 z +0.26 mm |
+| 示意圖 | `mechanical/export/drawings/`：J6 介面、原裝法蘭、兩版探針支架剖面（PNG + SVG，尺寸依來源上色） |
+| 調研 | 無官方開源轉接件 CAD；社群只有 STL（見 END_EFFECTOR.md §8） |
 | 驗證 | `mechanical/validate.py`（見下） |
 
 ### 實際測試結果
@@ -25,6 +28,7 @@
 | 類別 | 結果 |
 |---|---|
 | 介面 vs 官方資料（M1–M6） | 手冊相對角度差 0.010°；孔位 vs link6/link5 網格 ≤ 12.7 µm、孔徑差 ≤ 2 µm；法蘭模型 vs `flange.stl` 體積 +0.012%、表面 p95 36 µm；法蘭鋁質量 40.3 g vs URDF 0.04 kg |
+| 夾爪 / 嚙合 / 座標系 | 夾爪徑向孔 z 6.98 vs 7.0、方位差 0.5°；嚙合 4.5 / 5.5 / 4.5 mm；URDF vs SDK 只差 z +0.26 mm（殘差 1e-7）；零位 link6 = (96.64, 0, 216.80) mm |
 | 設計（兩版各一套） | 實體有效、零件兩兩共同體積 0、孔位同軸、止口間隙 20 µm / D 面 60 µm / 杯底 1.0 mm、direct 版螺絲吃入 4.5 < 5 mm、針尖 (0,0,110.0000)、繞 J6 全行程與 link5 最小間隙 0.78 / 1.72 mm、質量 109.8 / 53.1 g、STEP 重讀體積差 ≤ 1e-6 |
 | WARN | 兩版都超出第二階段演示碰撞模型（法蘭 R28.5 > R22、軸套 R10 > R6、針座錐頭 R6 > R1），已產生候選碰撞模型 |
 

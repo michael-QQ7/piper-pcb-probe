@@ -5,7 +5,9 @@
 #   ./scripts/sim.sh --headless      不開 RViz（CI / 自動測試）
 #   ./scripts/sim.sh --stop          停止背景演示
 #   ./scripts/sim.sh --status        顯示狀態
-# 環境變數：ARM_TYPE（預設 piper_x）、EFFECTOR_TYPE（預設 none）
+#   ./scripts/sim.sh --probe         改啟動 PCB 探針工作站（pcb_probe/probe_sim.launch.py：TCP 在針尖 + 測點標記）
+# 環境變數：ARM_TYPE（預設 piper_x）、EFFECTOR_TYPE（預設 none）；--probe 時用 PROBE_ROBOT（預設 piper_x）、
+#           PROBE_TOOL（預設取機型設定的 default_tool）
 source "$(dirname "$0")/_common.sh"
 forward_to_container "$0" "$@"
 source_ros
@@ -14,12 +16,14 @@ ARM_TYPE="${ARM_TYPE:-piper_x}"
 EFFECTOR_TYPE="${EFFECTOR_TYPE:-none}"
 LOG_DIR=/ws/log/sim
 PID_FILE="$LOG_DIR/sim.pid"
+MODE_FILE="$LOG_DIR/sim.mode"
 mkdir -p "$LOG_DIR"
 
-detach=0; use_rviz=true; action=run
+detach=0; use_rviz=true; action=run; probe=0
 for a in "$@"; do
   case "$a" in
     --detach) detach=1 ;;
+    --probe) probe=1 ;;
     --headless) use_rviz=false ;;
     --stop) action=stop ;;
     --status) action=status ;;
@@ -40,10 +44,11 @@ case "$action" in
     else
       log "沒有背景演示在執行"
     fi
-    rm -f "$PID_FILE"
+    rm -f "$PID_FILE" "$MODE_FILE"
     exit 0 ;;
   status)
-    if is_running; then log "背景演示執行中 (pid $(cat "$PID_FILE"))"; else log "背景演示未執行"; fi
+    if is_running; then log "背景演示執行中 (pid $(cat "$PID_FILE")，模式 $(cat "$MODE_FILE" 2>/dev/null || echo default))"
+    else log "背景演示未執行"; fi
     pgrep -af "moveit_ros_move_group/move_group|ros2_control_node|rviz2" | sed 's/^/  /' || true
     exit 0 ;;
 esac
@@ -53,8 +58,16 @@ if is_running || pgrep -f "moveit_ros_move_group/move_group" >/dev/null; then
 fi
 if [ ! -f /ws/install/setup.bash ]; then err "尚未編譯，先執行 ./scripts/build.sh"; exit 1; fi
 
-cmd=(ros2 launch agx_arm_moveit demo.launch.py
-     "arm_type:=${ARM_TYPE}" "effector_type:=${EFFECTOR_TYPE}" "use_rviz:=${use_rviz}")
+if [ "$probe" -eq 1 ]; then
+  mode="probe:${PROBE_ROBOT:-piper_x}"
+  cmd=(ros2 launch pcb_probe probe_sim.launch.py "robot:=${PROBE_ROBOT:-piper_x}" "use_rviz:=${use_rviz}")
+  # 空值的 launch 參數（tool:=）會被 ros2 launch 拒絕，只在有指定時才傳
+  if [ -n "${PROBE_TOOL:-}" ]; then cmd+=("tool:=${PROBE_TOOL}"); fi
+else
+  mode="default:${ARM_TYPE}"
+  cmd=(ros2 launch agx_arm_moveit demo.launch.py
+       "arm_type:=${ARM_TYPE}" "effector_type:=${EFFECTOR_TYPE}" "use_rviz:=${use_rviz}")
+fi
 log "${cmd[*]}"
 if [ "$use_rviz" = true ]; then
   log "RViz 將顯示於 http://localhost:6080/vnc.html?autoconnect=1&resize=remote"
@@ -62,6 +75,7 @@ fi
 if [ "$detach" -eq 1 ]; then
   setsid nohup "${cmd[@]}" > "$LOG_DIR/sim.log" 2>&1 < /dev/null &
   echo $! > "$PID_FILE"
+  echo "$mode" > "$MODE_FILE"
   log "背景執行 pid $(cat "$PID_FILE")，日誌 $LOG_DIR/sim.log"
 else
   exec "${cmd[@]}"

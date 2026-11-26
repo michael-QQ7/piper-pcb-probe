@@ -1,0 +1,43 @@
+# 機型設定：AgileX PiPER H（官方 agx_arm_ros，arm_type:=piper_h，effector_type:=none）
+# 與 piper_x.yaml 只差 arm_type；link6 原點同為法蘭面中心（piper_h/meshes/link6.stl 的 z 上限 = 0，已實測）。
+# 任務邏輯（測點、接近/回撤）不讀取任何機型專屬名稱，全部從這個檔案取得。
+# 來源：src/agx_arm_ros（piper.repos 釘選 747d072）的 agx_arm_moveit 設定與 piper_h URDF。
+name: piper_h
+description: "AgileX PiPER H 6-DoF（agx_arm_ros / agx_arm_moveit，mock_components/GenericSystem）"
+
+moveit:
+  planning_group: arm            # agx_arm.srdf.xacro：<chain base_link="base_link" tip_link="tcp_link"/>
+  base_frame: base_link          # 規劃與場景座標系（URDF 的 world→base_link 為單位變換）
+  ik_link: tcp_link              # 規劃群組末端；由 launch 參數 tcp_offset 放到探針針尖
+  flange_link: link6             # 法蘭（工具安裝面），z 軸朝外
+  joint_names: [joint1, joint2, joint3, joint4, joint5, joint6]
+  joint_state_topic: /control/joint_states   # follow:=false（mock）時 move_group 的狀態來源
+  # 允許與工具接觸的 link（附著探針時的 touch_links）。探針轉接件直接鎖在法蘭面上。
+  tool_touch_links: [link6]
+  # 與工作台接觸的 link（底座鎖在桌面上；base_link.stl 最低點 z=0）
+  mount_touch_links: [base_link]
+
+default_tool: probe_demo       # 預設探針工具（tools/probe_demo.yaml）
+
+controllers:
+  list_service: /controller_manager/list_controllers
+  required_active: [arm_controller, joint_state_broadcaster]
+
+# TCP 設定方式：
+#   launch_arg  由 launch 參數把 ik_link 放到針尖（官方 tcp_offset = [x, y, z, rx, ry, rz]，相對法蘭，m / rad）
+#   compose     ik_link 不在針尖時，任務在 IK 目標上自行合成 T_ik_tip（用於不支援 TCP 偏移的機型）
+tcp:
+  mode: launch_arg
+  launch_arg: tcp_offset
+
+launch:
+  package: agx_arm_moveit
+  file: launch/demo.launch.py
+  args:
+    arm_type: piper_h
+    effector_type: none
+  rviz:                         # 可選；RViz 由 probe_sim.launch.py 另外啟動以加入測點標記
+    package: agx_arm_moveit
+    file: launch/moveit_rviz.launch.py
+    config: config/moveit.rviz
+    use_rviz_arg: use_rviz      # 傳 false 給上面的 demo launch，避免開兩個 RViz

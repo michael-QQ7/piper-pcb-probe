@@ -1,0 +1,44 @@
+# 機型設定：AIRBOT Play（DISCOVER Robotics / 求之科技）＋ G2 夾爪
+# ⚠ 狀態：未實測。內容全部來自閱讀官方原始碼，尚未在本機編譯或啟動（需使用者同意在容器內編譯並執行官方原始碼）。
+# 來源（只讀取，未執行）：
+#   https://github.com/DISCOVER-Robotics/AIRBOT-Play-Hardware-with-Moveit2  branch feature/humble @ 7119068（2025-12-12）
+#   src/airbot_play_movit_config（MoveIt Setup Assistant 產生，version 0.3.0）
+#     - SRDF 群組 airbot_play_g2：<chain base_link="base_link" tip_link="end_link"/>
+#     - ros2_control：mock_components/GenericSystem（FakeSystem），控制器 airbot_play_g2_controller（JTC）
+#     - kinematics：KDL；只有 OMPL（沒有 Pilz 的 *_planning.yaml，任務會自動退回 OMPL）
+#   src/airbot_play_description/urdf/airbot_play_description.urdf
+#     - joint1…joint6；G2 夾爪直接寫在 URDF 內（沒有 none 版本）
+#     - end_joint：link6 → end_link，xyz [0, 0, 0.2466]，rpy [1.5708, -1.5708, 0]（G2 夾爪 TCP）
+#     - 沒有官方 TCP 偏移參數 → tcp.mode 用 compose（任務自行合成 end_link ↔ 針尖）
+name: airbot_play
+description: "AIRBOT Play + G2（airbot_play_movit_config demo.launch.py，mock_components/GenericSystem）— 未實測"
+
+moveit:
+  planning_group: airbot_play_g2
+  base_frame: base_link
+  ik_link: end_link
+  flange_link: link6
+  joint_names: [joint1, joint2, joint3, joint4, joint5, joint6]
+  joint_state_topic: /joint_states          # generate_demo_launch 的 ros2_control_node 預設輸出
+  # 探針假設夾持於 G2 夾爪（見 tools/probe_airbot_g2.yaml），與夾爪各 link 接觸
+  tool_touch_links: [link6, eef_connect_base_link, g2_base_link, g2_left_link, g2_right_link]
+  mount_touch_links: [base_link]
+
+default_tool: probe_airbot_g2       # 預設探針工具（tools/probe_airbot_g2.yaml）
+
+controllers:
+  list_service: /controller_manager/list_controllers
+  required_active: [airbot_play_g2_controller, joint_state_broadcaster]
+
+tcp:
+  mode: compose
+
+launch:
+  package: airbot_play_movit_config
+  file: launch/demo.launch.py
+  args: {}
+  rviz:
+    package: airbot_play_movit_config
+    file: launch/moveit_rviz.launch.py
+    config: config/moveit.rviz
+    use_rviz_arg: use_rviz

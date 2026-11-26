@@ -10,6 +10,7 @@
 
 1. **只允許虛擬機械臂測試。** 不啟動 `agx_arm_ctrl` 的真機 launch（`start_single_agx_arm*.launch.py`、`agx_arm_ctrl_single`），
    不執行 `can_activate.sh`、不設定 CAN 介面、不做硬體使能／運動。需要時先取得使用者批准。
+   AIRBOT 的 `airbot_play` 節點（`play.launch.py`、`movit_to_airbot.launch.py`、`bringup.launch.py`）同樣是真機，不要啟動。
 2. 不刪除既有容器、鏡像、Volume 或原始碼；不修改 macOS 全域設定；不降低系統安全性
    （例如不要把 noVNC 埠改綁 `0.0.0.0`）。
 3. 可以用 Git 在本機管理版本，**未經授權不得推送到任何遠端**。
@@ -17,6 +18,10 @@
 5. 不把未執行的測試寫成成功，不把虛擬驗證等同真機驗證。
 6. 不同討論串／代理不要同時修改同一份核心設定（`compose.yaml`、`docker/Dockerfile`、`piper.repos`）。
 7. 每完成一個階段，更新 `CLAUDE.md`／`AGENTS.md`、`README.md`、`docs/ARCHITECTURE.md`、`docs/PROGRESS.md`。
+9. **外部下載的原始碼**（例如 `third_party/` 的 AIRBOT 倉庫）只可閱讀；在容器內編譯或執行前先取得使用者同意
+   （第二階段時被本機權限設定擋下，見 `docs/ROBOT_MODELS.md`）。
+10. 機型專屬名稱（規劃群組、末端 link、控制器、launch 參數）只能寫在 `src/pcb_probe/config/robots/*.yaml`，
+    任務程式（`src/pcb_probe/pcb_probe/task.py`）不得出現機型名稱。
 8. 文件與回報使用中文，保留必要英文術語。
 
 ## 環境
@@ -42,10 +47,17 @@
 ./scripts/build.sh         # rosdep check + colcon build --symlink-install
 ./scripts/sim.sh           # PiPER X 單臂 MoveIt 2 虛擬演示（RViz 顯示在 noVNC）
 ./scripts/sim.sh --detach --headless   # 背景、無 RViz
+./scripts/sim.sh --probe --detach      # 探針工作站（TCP 在針尖，RViz 加測點標記）
 ./scripts/sim.sh --stop
 ./scripts/test.sh          # 虛擬驗證 T1–T9，報告 log/test/sim_verify_*.json
+./scripts/probe_demo.sh    # 第二階段演示：TP1 接近 / 回撤（--point / --variant blocked|far_board / --dwell / --stop）
+./scripts/probe_test.sh    # 第二階段驗收：pytest + P1–P7 + T1–T9（需無演示執行）
 ./scripts/shell.sh         # 進入容器
 ```
+
+新增設定檔（`src/pcb_probe/config/**`）後要重新 `./scripts/build.sh --packages-select pcb_probe`
+（symlink-install 只為既有檔案建連結）；修改既有 `.py` / `.yaml` 不必重建。
+`probe_task` 的 exit code：0 完成、2 規劃階段拒絕、3 執行失敗、1 系統 / 設定錯誤。
 
 在容器內也可直接執行同名腳本（`/ws/scripts/*.sh`）。直接用 docker 時：
 `docker compose exec ros bash -lc '<命令>'`（login shell 會自動 source ROS 與 `/ws/install`）。
@@ -62,12 +74,19 @@
 | `/compute_fk`、`/compute_ik` | srv | 正／逆運動學（KDL） |
 | `/compute_cartesian_path` | srv `moveit_msgs/GetCartesianPath` | 直線路徑 |
 
-規劃群組 `arm`：`base_link` → `tcp_link`；關節 `joint1`…`joint6`。
+| `/apply_planning_scene`、`/get_planning_scene` | srv | 場景物件、附著探針、ACM（pcb_probe 使用） |
+| `/check_state_validity` | srv `moveit_msgs/GetStateValidity` | 碰撞檢查與接觸物件 |
+| `/pcb_probe/markers` | topic `visualization_msgs/MarkerArray`（transient local） | PCB 座標軸、測點、接近線、狀態 |
+
+規劃群組 `arm`：`base_link` → `tcp_link`；關節 `joint1`…`joint6`。探針工作站以 `tcp_offset:=[0,0,0.110,0,0,0]`
+把 `tcp_link` 放在針尖；move_group 另載入 `pilz_industrial_motion_planner`（PTP 用於轉移）。
+場景物件 id 一律 `wc_` 前綴（pcb_probe 套用場景時會清掉舊的 `wc_*`）。
 
 ## 修改後的最低驗證
 
 ```bash
-./scripts/build.sh && ./scripts/test.sh
+./scripts/build.sh && ./scripts/probe_test.sh     # 含 test.sh（T1–T9）
 ```
 
-`test.sh` 回傳非 0 即視為失敗；把結果（通過數、報告檔名）寫進 `docs/PROGRESS.md`。
+回傳非 0 即視為失敗；把結果（通過數、報告檔名）寫進 `docs/PROGRESS.md`。
+已知注意：RViz 2 文字標記遇到空白只顯示一個詞，標記文字請用底線；用 `pgrep` 判斷演示是否在跑。

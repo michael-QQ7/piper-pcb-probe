@@ -1,0 +1,34 @@
+# 單測點任務參數（與機型無關）。單位：m / rad / s。
+approach:
+  standoff_gap: 0.002          # 第一版不接觸：針尖停在板面上方 2 mm（之後改為接觸 + 彈簧壓縮量）
+  approach_distance: 0.040     # 預接近點到停止點的直線距離（沿法線）
+  cartesian_step: 0.001        # compute_cartesian_path 的 max_step
+  velocity_scaling: 0.05       # 直線接近 / 回撤的速度比例（相對 joint_limits）
+  acceleration_scaling: 0.05
+  dwell_s: 0.5                 # 停在測點上方的時間（之後用於量測）
+
+transfer:                      # 目前姿態 → 預接近點（自由空間）
+  velocity_scaling: 0.3
+  acceleration_scaling: 0.3
+  # 依序嘗試；Pilz PTP 為確定性關節插補，失敗（例如被擋）再用 OMPL 搜尋
+  planners:
+    - {pipeline: pilz_industrial_motion_planner, planner_id: PTP}
+    - {pipeline: ompl, planner_id: ""}
+  planning_time: 5.0
+  attempts: 5
+  return_to_start: true        # 回撤後沿轉移軌跡反向回到起點
+
+# 探針繞自身軸線的旋轉角候選（軸對稱，任選其一；依關節距離排序後逐一嘗試）
+yaw_candidates_deg: [0, 90, 180, 270, 45, 135, 225, 315]
+
+ik:
+  timeout: 0.1
+  attempts: 3                  # 每個候選以不同種子重試
+
+validation:
+  min_fraction: 0.999999       # 直線路徑必須完整
+  max_line_deviation: 0.0005   # 針尖偏離直線（含相鄰點關節內插）上限
+  max_orientation_deviation: 0.01
+  max_endpoint_error: 0.0005
+  max_joint_step: 0.05         # 直線路徑相鄰兩點的關節跳變上限（max_step=1 mm 時）
+  interpolation_samples: 10    # 相鄰點之間檢查直線度的內插樣本數

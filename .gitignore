@@ -6,7 +6,10 @@
 /src/agx_arm_ros/
 # Python / 編輯器
 __pycache__/
+.pytest_cache/
 *.pyc
 .DS_Store
 .vscode/
 .idea/
+# 外部參考原始碼（AIRBOT 等，git clone 檢查用，不納入本倉庫）
+/third_party/

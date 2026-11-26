@@ -1,7 +1,8 @@
 # PiPER X PCB 自動化電氣檢測系統（piper_ws）
 
 基於兩台 AgileX PiPER X 六軸機械臂的 PCB 自動化電氣檢測系統開發工作空間。
-目前處於 **第一階段：單臂虛擬環境**，只做虛擬機械臂驗證，不連接真機、不做硬體使能。
+目前處於 **第二階段：單臂單測點探針任務（虛擬）**，只做虛擬機械臂驗證，不連接真機、不做硬體使能。
+第一階段（單臂虛擬環境）已完成；進度見 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
 * 開發主機：Apple M2 Mac（arm64）+ Docker Desktop
 * 容器：Ubuntu 22.04 + ROS 2 Humble（`linux/arm64`），Compose 專案 `piper_ws`，服務 `ros`
@@ -33,6 +34,20 @@ cd /Users/q/piper_ws
 
 所有 `scripts/*.sh`（`up.sh`、`shell.sh` 除外）在 Mac 上執行時會自動轉到容器內執行，也可以在容器內直接執行。
 
+## 第二階段：PCB 單測點探針（虛擬）
+
+在 RViz 裡看到機械臂帶著探針，從測點上方沿板面法線直線接近、停在 2 mm 間隙、沿原路徑回撤：
+
+```bash
+./scripts/probe_demo.sh                    # 演示（TP1）；--point TP3、--variant blocked|far_board、--dwell 3、--stop
+./scripts/probe_test.sh                    # 驗收：單元測試 + 探針任務 P1–P7 + 第一階段 T1–T9
+```
+
+設計、座標系、拒絕條件與**需實物標定的參數**見 [docs/PCB_PROBE.md](docs/PCB_PROBE.md)；
+候選機型（PiPER 系列、AIRBOT Play）核對見 [docs/ROBOT_MODELS.md](docs/ROBOT_MODELS.md)。
+
+![TP1](docs/images/rviz_probe_tp1_stop.png)
+
 ## 腳本一覽
 
 | 腳本 | 執行位置 | 作用 |
@@ -41,10 +56,13 @@ cd /Users/q/piper_ws
 | `scripts/shell.sh` | Mac | 進入容器互動 shell（已 source ROS 與工作空間） |
 | `scripts/setup_sources.sh` | Mac / 容器 | `vcs import` 官方原始碼（含 submodule） |
 | `scripts/build.sh [colcon 參數]` | Mac / 容器 | `rosdep check` + `colcon build --symlink-install` |
-| `scripts/sim.sh [--detach] [--headless] [--stop] [--status]` | Mac / 容器 | 官方 `agx_arm_moveit demo.launch.py`，預設 `arm_type:=piper_x` |
+| `scripts/sim.sh [--detach] [--headless] [--stop] [--status] [--probe]` | Mac / 容器 | 官方 `agx_arm_moveit demo.launch.py`，預設 `arm_type:=piper_x`；`--probe` 改啟動探針工作站（TCP 在針尖） |
 | `scripts/test.sh [--colcon]` | Mac / 容器 | 單臂虛擬驗證（T1–T9），報告寫入 `log/test/` |
+| `scripts/probe_demo.sh [--point TPn] [--variant v] [--plan-only] [--dwell s] [--headless] [--stop]` | Mac / 容器 | 單測點探針演示，報告寫入 `log/probe/` |
+| `scripts/probe_test.sh [--rviz] [--skip-base]` | Mac / 容器 | 第二階段驗收（需無演示執行），報告寫入 `log/test/` |
 
-環境變數：`ARM_TYPE`（預設 `piper_x`）、`EFFECTOR_TYPE`（預設 `none`，可用 `agx_gripper`）。
+環境變數：`ARM_TYPE`（預設 `piper_x`）、`EFFECTOR_TYPE`（預設 `none`，可用 `agx_gripper`）；
+探針腳本用 `PROBE_ROBOT`（`piper_x` 預設，另有 `piper`、`piper_l`、`piper_h` 已實測，`airbot_play` 未實測）、`PROBE_TOOL`。
 
 ## RViz 操作
 
@@ -59,14 +77,16 @@ compose.yaml          Docker Compose
 docker/               Dockerfile、supervisord.conf、fluxbox、requirements.txt
 piper.repos           官方原始碼版本鎖定
 src/agx_arm_ros/      官方 ROS 2 驅動（vcstool 管理，不納入本倉庫 git）
-scripts/              標準化啟動 / 編譯 / 測試腳本
-tests/sim/            虛擬驗證程式
-docs/                 ARCHITECTURE.md、PROGRESS.md
+src/pcb_probe/        自建：PCB 探針任務（與機型無關的任務邏輯 + config/robots|tools|scenes|task）
+scripts/              標準化啟動 / 編譯 / 測試 / 演示腳本
+tests/sim/            虛擬驗證程式（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7）
+third_party/          外部參考原始碼（AIRBOT，只讀檢查，git 忽略）
+docs/                 ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md
 ```
 
 ## 安全規範
 
-* 本階段 **禁止** 啟動 `agx_arm_ctrl` 連接真機（`start_single_agx_arm*.launch.py`）、啟用 CAN 或硬體使能。
+* 目前 **禁止** 啟動 `agx_arm_ctrl` 連接真機（`start_single_agx_arm*.launch.py`）、啟用 CAN 或硬體使能。
 * noVNC 只綁定 `127.0.0.1:6080`，VNC 無密碼，不要改成 `0.0.0.0`。
 * 不推送到遠端倉庫，除非取得授權。
 

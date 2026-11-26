@@ -1,0 +1,16 @@
+# 探針工具（簡化碰撞模型，演示值）。所有座標相對「法蘭座標系」（機型設定的 flange_link）：
+#   原點 = 法蘭面中心，z 軸垂直法蘭面朝外。單位 m / rad。
+# ⚠ 需實物標定：tip_xyz_rpy（針尖相對法蘭的實際位置，含轉接件公差、針偏擺）、各段尺寸。
+name: probe_demo
+description: "演示用彈簧探針：轉接座 + 探針套筒 + 針頭（彈簧行程未建模）"
+
+# 針尖 = TCP（工具中心點），相對法蘭面
+tip_xyz_rpy: [0.0, 0.0, 0.110, 0.0, 0.0, 0.0]
+
+# 碰撞幾何：沿工具 z 軸的圓柱段（z_from → z_to），半徑 radius
+segments:
+  - {name: adapter, radius: 0.022, z_from: 0.000, z_to: 0.015}   # 法蘭轉接座 Ø44 × 15
+  - {name: barrel,  radius: 0.006, z_from: 0.015, z_to: 0.085}   # 探針套筒 Ø12 × 70
+  - {name: needle,  radius: 0.001, z_from: 0.085, z_to: 0.110}   # 針頭 Ø2 × 25，末端即針尖
+
+color: [0.85, 0.65, 0.13, 1.0]   # RViz 顯示顏色（金色）

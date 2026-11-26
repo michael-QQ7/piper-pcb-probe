@@ -1,5 +1,104 @@
 # 開發進度
 
+## 第二階段：PCB 單測點探針任務（2026-11-26 完成，虛擬 mock）
+
+範圍：PiPER X 單臂 mock 仿真；在 RViz 看到機械臂帶探針從測點上方沿板面法線直線接近、停在間隙、沿原路徑回撤，
+並以腳本重現與驗收。不含雙臂、真實接觸 / 電阻量測、CAN、RDK。設計細節見 [PCB_PROBE.md](PCB_PROBE.md)。
+
+### 交付命令
+
+```bash
+./scripts/probe_demo.sh      # 演示（預設 TP1，RViz：http://localhost:6080/vnc.html?autoconnect=1&resize=remote）
+./scripts/probe_test.sh      # 驗收：pytest + P1–P7 + 第一階段 T1–T9（需無演示執行，約 2 分鐘）
+```
+
+### 已完成
+
+| 項目 | 內容 |
+|---|---|
+| 自建套件 `src/pcb_probe` | ament_python：`geometry`（純數學）、`config`（YAML 驗證）、`scene`（規劃場景 / RViz 標記）、`moveit_io`（move_group 標準介面）、`task`（規劃 → 驗證 → 執行或拒絕）、`cli`（`ros2 run pcb_probe probe_task`）、`launch/probe_sim.launch.py` |
+| 碰撞模型（演示值） | 工作台 1.2 × 0.9 m、PCB 100 × 80 × 1.6 mm、夾具底板 + 兩條壓條、兩個高元件（C1 圓柱、J1 連接器）、探針（轉接座 Ø44×15 + 套筒 Ø12×70 + 針頭 Ø2×25 mm，以 AttachedCollisionObject 附著於 `link6`）；ACM 只放行「底座 ↔ 工作台」 |
+| PCB 座標系 / 測點 | 原點在板左下角頂面，z = 板面法線；TP1–TP4 與法線在 `scenes/pcb_demo.yaml` |
+| TCP = 針尖 | 用官方 launch 參數 `tcp_offset:=[0,0,0.110,0,0,0]` 把 `tcp_link` 放到針尖；任務啟動時以 FK 實測核對（殘差 1.2e-16 m） |
+| 動作 | 起點 →（Pilz PTP，失敗改 OMPL）→ 預接近點（間隙 + 40 mm）→（Cartesian 直線，1 mm 步長，5 % 速度）→ 停在 2 mm 間隙 → 停留 → 接近軌跡逐點反向回撤 → 轉移軌跡反向回起點 |
+| 安全拒絕 | 先規劃並驗證全部軌跡才執行；12 種原因碼（不可達、預接近碰撞、直線被擋 + 接觸物件、直線不完整、偏離直線、轉移失敗、TCP 不符、場景缺件、板外測點…），拒絕時不送出任何軌跡 |
+| 機型分離 | 機型專屬內容只在 `config/robots/*.yaml`（規劃群組、ik / 法蘭 link、控制器、joint_states、launch 套件與參數、TCP 方式）；新增 `piper`、`piper_l`、`piper_h`（實測）、`airbot_play`（只寫設定） |
+| 腳本 | `scripts/probe_demo.sh`、`scripts/probe_test.sh`；`sim.sh` 加 `--probe`；`_common.sh` 轉發 `ARM_TYPE` 等環境變數到容器、新增 `wait_sim_ready` |
+| 候選機型核對 | [ROBOT_MODELS.md](ROBOT_MODELS.md)：PiPER 系列 4 型號本機實測、AIRBOT Play 文件 / 原始碼確認與缺項 |
+| 第一階段 T1 修正 | `verify_single_arm.py` 的 T1 原本只等節點出現就查一次控制器，若 spawner 尚未完成會得到空清單（第二階段第一次正式驗收實際遇到 `controllers: {}`）。改為在 `--wait` 期限內輪詢到兩個控制器皆 active。判定條件不變 |
+
+### 實際測試結果（虛擬，PiPER X）
+
+正式驗收：`./scripts/probe_test.sh`（exit 0）
+
+| 階段 | 結果 | 報告 / 日誌 |
+|---|---|---|
+| 單元測試（幾何、設定檔、5 份機型設定） | 14/14 通過 | `log/test/probe_unit_20261126-131704.xml` |
+| 探針任務驗收 P1–P7 | 7/7 通過，9.5 s | `log/test/probe_verify_20261126-131704.json`、工作站日誌 `log/test/probe_sim_20261126-131704.log` |
+| 第一階段回歸 T1–T9（預設設定，無探針） | 9/9 通過，37.0 s | `log/test/sim_verify_20261126-131728.json` |
+
+| 測試 | 結果 | 關鍵數據 |
+|---|---|---|
+| P1 場景與 TCP | PASS | 7 個世界物件 + 探針附著 `link6`；底座↔工作台允許接觸；法蘭→`tcp_link` = (0, 0, 0.110) m；獨立 URDF FK 與 MoveIt FK 差 2.8e-16 m |
+| P2 碰撞檢查有效 | PASS | 針尖插入板內 3 mm 的狀態被判碰撞（`wc_probe_tool`↔`wc_pcb`、↔`wc_fixture_plate`）；帶碰撞檢查的 IK 對該位姿無解；預接近狀態有效 |
+| P3 正常測點 TP1 | PASS | yaw 45°、轉移 Pilz PTP（2.02 s）、直線 17 點（1.59 s）；停止時針尖距板面 2.0005 mm（FK 與 TF 一致）、橫向誤差 1.8 µm、軸線誤差 1.1e-8 rad；針尖偏離直線（含內插）9.3 µm；回撤軌跡 = 接近軌跡逐點反向；送出 4 條軌跡，回到起點關節誤差 0 |
+| P4 TP2–TP4 | PASS | 全部規劃與驗證通過（只規劃不執行），直線偏差 9.6–9.9 µm |
+| P5 障礙物擋住 | PASS | `APPROACH_BLOCKED`，fraction 0.585，接觸 `wc_obstacle_bridge`↔`wc_probe_tool`；送出 0 條軌跡、關節變化 0 |
+| P6 不可達 | PASS | `TARGET_UNREACHABLE`：8 個 yaw 的停止位姿 IK 皆無解，針尖目標距底座 0.800 m；送出 0 條軌跡、關節變化 0 |
+| P7 板外測點 | PASS | `CONFIG_INVALID`：TP_OFF (130, 40) mm 不在 [0,100]×[0,80] mm |
+
+其他實測：
+
+* **演示命令**（最終程式碼）：`./scripts/probe_demo.sh` 冷啟動（含 RViz）→ TP1 完成，針尖 2.001 mm，exit 0
+  （`log/probe/demo_20261126-131958_TP1_nominal.json`）；`--variant blocked` → exit 2、`APPROACH_BLOCKED`
+  （`demo_20261126-132010_TP1_blocked.json`）；`--variant far_board` → exit 2、`TARGET_UNREACHABLE`
+  （`demo_20261126-132013_TP1_far_board.json`）；`--point TP3` → exit 0（`demo_20261126-132017_TP3_nominal.json`）。
+  開發期另以 `--point TP2/TP4` 執行完成。
+  RViz 截圖：`docs/images/rviz_probe_tp1_transfer.png`、`rviz_probe_tp1_stop.png`、`rviz_probe_tp1_blocked.png`
+  （容器內 PIL 抓 Xvnc :1，1600×900 裁切 3D 視窗）。
+* **其他 PiPER 型號 smoke test**：PiPER、PiPER L、PiPER H 各 7/7，見下方「機型 smoke test」。
+* T4 KDL IK 往返本次成功率 96.7 %（29/30，門檻 90 %）；第一階段為 100 %，差異來自 KDL 隨機重啟，非回歸。
+
+### 尚未驗證
+
+* 任何真機行為：探針實際長度與偏擺、PCB 實際位置、控制器跟隨誤差、接觸力；mock 硬體執行誤差恆為 0。
+* 真實接觸（彈簧探針壓縮）、電阻量測、雙臂、CAN、RDK。
+* AIRBOT Play 的 mock 啟動與 smoke test（只讀原始碼並寫好 `robots/airbot_play.yaml`，未編譯、未執行，見 ROBOT_MODELS.md 第 3 節）。
+* 傾斜 PCB / 非 +z 法線的整合測試（幾何有單元測試，未在 MoveIt 中跑過）。
+* `piper_ros` 舊版驅動與其 MoveIt 設定（只核對目錄結構）。
+
+### 已知問題與限制
+
+1. 所有尺寸與位姿都是演示值；需實物標定的參數清單見 [PCB_PROBE.md 第 5 節](PCB_PROBE.md)。
+2. `compute_cartesian_path` 的輸出已被時間參數化重新取樣（40 mm 約 17 點），直線度以相鄰點關節線性內插檢查；
+   控制器實際用樣條插補，兩者有差異（目前量到 < 10 µm）。
+3. 轉移段優先用 Pilz PTP（確定性）；被擋時退回 OMPL，路徑不唯一。AIRBOT 設定沒有 Pilz，只能用 OMPL。
+4. RViz 2 文字標記遇空白只顯示一個詞（實測），狀態文字用底線；`DELETEALL` 依 namespace 清除。
+5. 規劃場景物件以 `wc_` 前綴辨識，`probe_task` 每次會清掉舊的 `wc_*` 物件再套用。
+6. `probe_test.sh` 需要乾淨環境（不得有演示在跑），因為 TCP 與場景由它設定；T1–T9 一律在預設設定（無探針）下跑。
+7. 在容器內編譯 / 執行外部下載的 AIRBOT 原始碼被本機權限分類器擋下，需使用者明確同意後再做。
+
+### 環境變更紀錄
+
+* 未修改 Dockerfile、compose.yaml、piper.repos；未重建鏡像；未刪除任何容器、鏡像、Volume。
+* 第一階段留下的背景演示（RViz）已以 `sim.sh --stop` 停止；目前留著一個探針工作站演示（`probe_demo.sh` 啟動，可用 `./scripts/probe_demo.sh --stop` 停止）。
+* `third_party/`（git 忽略）：淺層 clone DISCOVER-Robotics 的兩個 AIRBOT 倉庫，只閱讀，未編譯、未執行。
+* `log/` 下的報告與日誌只在本機（git 忽略）。
+
+### 機型 smoke test（P1–P7，headless）
+
+同一個任務、工具（`probe_demo`）與場景，只換 `PROBE_ROBOT`（最終程式碼，2026-11-26 13:18）：
+
+| 機型 | 結果 | TP1 yaw / 轉移 | 停止間隙 | 直線偏差 | 報告 |
+|---|---|---|---|---|---|
+| piper | 7/7 | 225° / Pilz PTP | 2.0005 mm | 9.2 µm | `log/test/probe_smoke_piper_20261126-131827.json` |
+| piper_l | 7/7 | 180° / Pilz PTP | 2.0005 mm | 9.7 µm | `log/test/probe_smoke_piper_l_20261126-131827.json` |
+| piper_h | 7/7 | 225° / Pilz PTP | 2.0005 mm | 9.2 µm | `log/test/probe_smoke_piper_h_20261126-131827.json` |
+| airbot_play | 未執行 | — | — | — | 見 [ROBOT_MODELS.md](ROBOT_MODELS.md) 第 3 節 |
+
+執行方式（容器內）：`PROBE_ROBOT=<機型> /ws/scripts/sim.sh --probe --detach --headless`，
+再 `python3 /ws/tests/sim/verify_probe_task.py --robot <機型> --report …`，或直接 `PROBE_ROBOT=<機型> ./scripts/probe_test.sh --skip-base`。
+
 ## 第一階段：單臂虛擬環境部署（2026-11-26 完成）
 
 範圍：只做 PiPER X 單臂虛擬驗證，不連真機、不做硬體使能、不開發 PCB 檢測業務。
@@ -69,10 +168,20 @@ RViz GUI 手動驗證（經 Mac 瀏覽器 noVNC）：Goal State 選 `<random val
   原始 `compose.yaml` 保存在本倉庫第一個 git commit。
 * 未刪除任何既有鏡像、容器、Volume；未推送任何遠端倉庫。
 
-## 下一階段建議（第二階段）
+### 第一階段當時的下一階段建議（已於第二階段完成第 1、2 項）
 
 1. **PCB 工作站虛擬場景**：在 MoveIt planning scene 加入工作台、PCB 治具、探針工具的碰撞模型；以 `tcp_offset` 定義探針尖端 TCP。
 2. **探針下壓運動原語**：基於 T9 的 Cartesian path 建立「接近 → 直線下壓 → 停留 → 抬起」的動作服務（自建套件，例如 `src/piper_pcb_motion`），並納入自動測試。
 3. **雙臂虛擬模型**：評估以官方 xacro 組合兩台 PiPER X（左右 namespace 或單一 move_group 多群組），驗證雙臂避碰。
 4. **真機前置（需批准後才執行）**：閱讀 `agx_arm_ctrl` 與 pyAgxArm 的使能、限速、急停流程，撰寫真機安全檢查清單；以 `follow:=true` + `auto_control_gate:=true` 作為第一次上機配置。
 5. **RDK 移植**：在 RDK 上直接用 `docker/Dockerfile` 建置（移除 noVNC 部分），驗證 CAN 介面與即時性。
+
+## 下一階段建議（第三階段）
+
+1. **AIRBOT Play mock smoke test**：使用者同意後，在 `third_party/airbot_ws` 獨立 overlay 編譯 `airbot_play_description`、
+   `airbot_play_movit_config`，啟動 `demo.launch.py`（mock），執行 `PROBE_ROBOT=airbot_play ./scripts/probe_test.sh --skip-base`。
+2. **接觸與量測前置**：把停止間隙改為「接觸 + 彈簧壓縮量」，對探針↔PCB 測點附近開放 ACM；加入力 / 電流閾值的虛擬量測介面（先 mock）。
+3. **多測點序列**：從測點表（CSV / Gerber 匯出）讀入，最佳化順序，每點重用同一套驗證與拒絕邏輯。
+4. **標定流程**：TCP 四點標定、PCB 三點觸碰或視覺 fiducial 標定，結果寫回 `tools/*.yaml`、`scenes/*.yaml`。
+5. **雙臂**：工作站加入兩台底座位姿，評估單一 move_group 多群組 vs 兩個 namespace，驗證雙臂避碰。
+6. **真機前置（需批准）**：沿用 `follow:=true` + `auto_control_gate:=true`，先在低速、無 PCB 的空間做 TCP 驗證。

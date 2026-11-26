@@ -1,0 +1,12 @@
+# 探針夾持於 AIRBOT G2 夾爪（假設，演示值）。座標相對 AIRBOT 的 link6（法蘭），z 軸沿夾爪方向。
+# ⚠ 未實測：G2 夾爪手指的實際夾持位置、探針伸出長度都需要實物量測；end_link 位於 link6 z = 0.2466 m。
+name: probe_airbot_g2
+description: "探針套筒夾在 G2 手指之間，針頭伸出 end_link 40 mm（假設）"
+
+tip_xyz_rpy: [0.0, 0.0, 0.2866, 0.0, 0.0, 0.0]
+
+segments:
+  - {name: barrel, radius: 0.006, z_from: 0.200, z_to: 0.2616}
+  - {name: needle, radius: 0.001, z_from: 0.2616, z_to: 0.2866}
+
+color: [0.85, 0.65, 0.13, 1.0]

@@ -1,0 +1,57 @@
+# 工作站場景（演示值）。單位：m / rad（REP 103）。
+#
+# 座標系：
+#   base  = 機型設定的 base_frame（PiPER X：base_link，底座底面中心，z 朝上）。單臂階段把它當作工作站世界座標。
+#   pcb   = PCB 座標系：原點在板子「左下角、頂面」（對應 Gerber / 貼片座標原點），
+#           x 沿板長、y 沿板寬、z = 板面外法線（朝上）。測點、元件、夾具都定義在 pcb 座標系。
+#
+# ⚠ 標記「需實物標定」的欄位必須在上機前以量測 / 視覺標定取得，目前只是可設定的演示值。
+name: pcb_demo
+description: "單臂、單片 PCB、平放於夾具上的演示工作站"
+
+table:                       # 工作台（需實物標定：桌面高度、範圍）
+  id: wc_table
+  size: [1.20, 0.90, 0.04]   # x, y, z
+  xyz: [0.40, 0.0, -0.02]    # 中心；桌面 z = 0 與底座底面重合
+  rpy: [0.0, 0.0, 0.0]
+  color: [0.55, 0.55, 0.55, 1.0]
+
+pcb:
+  # T_base_pcb（需實物標定：之後由視覺 / 探針觸碰標定取得）
+  pose:
+    xyz: [0.22, -0.04, 0.0216]   # 夾具底板 20 mm + 板厚 1.6 mm
+    rpy: [0.0, 0.0, 0.0]
+  board:
+    id: wc_pcb
+    size: [0.100, 0.080, 0.0016]  # 板長 × 板寬 × 板厚（需實物量測）
+    color: [0.05, 0.45, 0.15, 1.0]
+  # 測點（pcb 座標系，位於板面 z=0）。normal 可省略，預設 [0, 0, 1]。
+  # ⚠ 需實物標定：座標來自 Gerber / 測點表，實際位置還要加上 PCB 定位誤差。
+  test_points:
+    TP1: {xyz: [0.050, 0.040, 0.0], note: "板中央"}
+    TP2: {xyz: [0.020, 0.015, 0.0], note: "左下"}
+    TP3: {xyz: [0.075, 0.060, 0.0], note: "右上"}
+    TP4: {xyz: [0.088, 0.045, 0.0], note: "連接器 J1 旁 10 mm"}
+  # 板上高元件（簡化碰撞模型）
+  components:
+    - {id: wc_c1, type: cylinder, radius: 0.004, height: 0.011, xyz: [0.035, 0.060, 0.0055], color: [0.15, 0.15, 0.6, 1.0]}
+    - {id: wc_j1, type: box, size: [0.012, 0.020, 0.009], xyz: [0.085, 0.025, 0.0045], color: [0.1, 0.1, 0.1, 1.0]}
+
+fixture:                     # 夾具（pcb 座標系；需實物量測）
+  - {id: wc_fixture_plate, type: box, size: [0.130, 0.110, 0.020], xyz: [0.050, 0.040, -0.0116], color: [0.3, 0.3, 0.35, 1.0]}
+  - {id: wc_clamp_left,  type: box, size: [0.010, 0.090, 0.005], xyz: [-0.002, 0.040, 0.0025], color: [0.75, 0.4, 0.1, 1.0]}
+  - {id: wc_clamp_right, type: box, size: [0.010, 0.090, 0.005], xyz: [0.102, 0.040, 0.0025], color: [0.75, 0.4, 0.1, 1.0]}
+
+# 場景變體：驗收與演示用。nominal 為正常場景。
+variants:
+  nominal:
+    description: "正常場景"
+  blocked:
+    description: "TP1 正上方 14–18 mm 處橫跨一條壓條（模擬線材 / 治具），擋住直線接近路徑"
+    obstacles:
+      - {id: wc_obstacle_bridge, frame: pcb, type: box, size: [0.012, 0.120, 0.004], xyz: [0.050, 0.040, 0.016], color: [0.9, 0.1, 0.1, 1.0]}
+  far_board:
+    description: "PCB 被放到機械臂工作範圍外（板中心距底座約 0.80 m）"
+    pcb_pose:
+      xyz: [0.75, -0.04, 0.0216]
+      rpy: [0.0, 0.0, 0.0]

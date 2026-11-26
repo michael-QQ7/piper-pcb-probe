@@ -372,8 +372,15 @@ class Verifier(Node):
         while not need <= names and time.monotonic() < deadline:
             self.spin_for(0.5)
             names = {n for n, _ in self.get_node_names_and_namespaces()}
-        res = self.call(self.lc_cli, ListControllers.Request(), timeout=self.args.wait)
-        states = {c.name: c.state for c in res.controller}
+        # 控制器由 spawner 在 controller_manager 啟動後才載入；節點出現時可能還是空清單，
+        # 因此在 --wait 期限內輪詢到 arm_controller / joint_state_broadcaster 皆 active（第二階段修正的競態）
+        while True:
+            res = self.call(self.lc_cli, ListControllers.Request(), timeout=self.args.wait)
+            states = {c.name: c.state for c in res.controller}
+            ready = states.get("arm_controller") == "active" and states.get("joint_state_broadcaster") == "active"
+            if ready or time.monotonic() > deadline:
+                break
+            self.spin_for(0.5)
         js = self.current_joints()
         ok = need <= names and states.get("arm_controller") == "active" \
             and states.get("joint_state_broadcaster") == "active" and len(js) == 6

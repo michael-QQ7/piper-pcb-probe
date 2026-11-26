@@ -1,0 +1,612 @@
+{
+ "kicad_version": "7.0.11",
+ "file": "pcb_demo.kicad_pcb",
+ "board_thickness_mm": 1.6,
+ "edge_bbox_mm": [
+  99.95,
+  49.95,
+  200.05,
+  130.05
+ ],
+ "footprints": [
+  {
+   "ref": "C1",
+   "layer": "F.Cu",
+   "x": 133.25,
+   "y": 70.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 133.25,
+     "y": 70.0,
+     "angle_deg": 0.0,
+     "net": "VIN",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.6,
+      1.6
+     ]
+    },
+    {
+     "number": "2",
+     "x": 136.75,
+     "y": 70.0,
+     "angle_deg": 0.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.6,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "FID1",
+   "layer": "F.Cu",
+   "x": 105.0,
+   "y": 125.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "",
+     "x": 105.0,
+     "y": 125.0,
+     "angle_deg": 0.0,
+     "net": "",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "FID2",
+   "layer": "F.Cu",
+   "x": 195.0,
+   "y": 125.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "",
+     "x": 195.0,
+     "y": 125.0,
+     "angle_deg": 0.0,
+     "net": "",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "FID3",
+   "layer": "F.Cu",
+   "x": 105.0,
+   "y": 55.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "",
+     "x": 105.0,
+     "y": 55.0,
+     "angle_deg": 0.0,
+     "net": "",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "H1",
+   "layer": "F.Cu",
+   "x": 192.0,
+   "y": 58.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "",
+     "x": 192.0,
+     "y": 58.0,
+     "angle_deg": 0.0,
+     "net": "",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      3.2,
+      3.2
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "J1",
+   "layer": "F.Cu",
+   "x": 185.0,
+   "y": 101.19,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 185.0,
+     "y": 101.19,
+     "angle_deg": 0.0,
+     "net": "VIN",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.7,
+      1.7
+     ]
+    },
+    {
+     "number": "2",
+     "x": 185.0,
+     "y": 103.73,
+     "angle_deg": 0.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.7,
+      1.7
+     ]
+    },
+    {
+     "number": "3",
+     "x": 185.0,
+     "y": 106.27,
+     "angle_deg": 0.0,
+     "net": "SIG_A",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.7,
+      1.7
+     ]
+    },
+    {
+     "number": "4",
+     "x": 185.0,
+     "y": 108.81,
+     "angle_deg": 0.0,
+     "net": "SIG_B",
+     "copper": [
+      "F.Cu",
+      "B.Cu"
+     ],
+     "size": [
+      1.7,
+      1.7
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "Q1",
+   "layer": "B.Cu",
+   "x": 140.0,
+   "y": 85.0,
+   "angle_deg": -30.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 139.489896,
+     "y": 83.608526,
+     "angle_deg": 330.0,
+     "net": "SIG_B",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      1.325,
+      0.6
+     ]
+    },
+    {
+     "number": "2",
+     "x": 138.539896,
+     "y": 85.253974,
+     "angle_deg": 330.0,
+     "net": "GND",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      1.325,
+      0.6
+     ]
+    },
+    {
+     "number": "3",
+     "x": 140.985104,
+     "y": 85.56875,
+     "angle_deg": 330.0,
+     "net": "/MCU/RESET",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      1.325,
+      0.6
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "R1",
+   "layer": "F.Cu",
+   "x": 130.0,
+   "y": 100.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 129.175,
+     "y": 100.0,
+     "angle_deg": 0.0,
+     "net": "+3V3",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      0.8,
+      0.95
+     ]
+    },
+    {
+     "number": "2",
+     "x": 130.825,
+     "y": 100.0,
+     "angle_deg": 0.0,
+     "net": "SIG_A",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      0.8,
+      0.95
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "R2",
+   "layer": "F.Cu",
+   "x": 162.0,
+   "y": 110.0,
+   "angle_deg": 90.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 162.0,
+     "y": 110.825,
+     "angle_deg": 90.0,
+     "net": "SIG_A",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      0.8,
+      0.95
+     ]
+    },
+    {
+     "number": "2",
+     "x": 162.0,
+     "y": 109.175,
+     "angle_deg": 90.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      0.8,
+      0.95
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "R3",
+   "layer": "B.Cu",
+   "x": 170.0,
+   "y": 100.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 169.175,
+     "y": 100.0,
+     "angle_deg": 0.0,
+     "net": "SIG_B",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      0.8,
+      0.95
+     ]
+    },
+    {
+     "number": "2",
+     "x": 170.825,
+     "y": 100.0,
+     "angle_deg": 0.0,
+     "net": "GND",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      0.8,
+      0.95
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "TP1",
+   "layer": "F.Cu",
+   "x": 150.0,
+   "y": 90.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 150.0,
+     "y": 90.0,
+     "angle_deg": 0.0,
+     "net": "+3V3",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "TP2",
+   "layer": "F.Cu",
+   "x": 120.0,
+   "y": 115.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 120.0,
+     "y": 115.0,
+     "angle_deg": 0.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "TP3",
+   "layer": "F.Cu",
+   "x": 175.0,
+   "y": 70.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 175.0,
+     "y": 70.0,
+     "angle_deg": 0.0,
+     "net": "SIG_A",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "TP4",
+   "layer": "F.Cu",
+   "x": 188.0,
+   "y": 85.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 188.0,
+     "y": 85.0,
+     "angle_deg": 0.0,
+     "net": "VIN",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "TP5",
+   "layer": "B.Cu",
+   "x": 130.0,
+   "y": 80.0,
+   "angle_deg": 0.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 130.0,
+     "y": 80.0,
+     "angle_deg": 0.0,
+     "net": "SIG_B",
+     "copper": [
+      "B.Cu"
+     ],
+     "size": [
+      1.5,
+      1.5
+     ]
+    }
+   ]
+  },
+  {
+   "ref": "U1",
+   "layer": "F.Cu",
+   "x": 155.0,
+   "y": 68.0,
+   "angle_deg": 45.0,
+   "pads": [
+    {
+     "number": "1",
+     "x": 151.902872,
+     "y": 68.403051,
+     "angle_deg": 45.0,
+     "net": "/MCU/RESET",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "2",
+     "x": 152.800898,
+     "y": 69.301076,
+     "angle_deg": 45.0,
+     "net": "SIG_A",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "3",
+     "x": 153.698924,
+     "y": 70.199102,
+     "angle_deg": 45.0,
+     "net": "SIG_B",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "4",
+     "x": 154.596949,
+     "y": 71.097128,
+     "angle_deg": 45.0,
+     "net": "GND",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "5",
+     "x": 158.097128,
+     "y": 67.596949,
+     "angle_deg": 45.0,
+     "net": "unconnected-(U1-NC-Pad5)",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "6",
+     "x": 157.199102,
+     "y": 66.698924,
+     "angle_deg": 45.0,
+     "net": "SIG_B",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "7",
+     "x": 156.301076,
+     "y": 65.800898,
+     "angle_deg": 45.0,
+     "net": "+3V3",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    },
+    {
+     "number": "8",
+     "x": 155.403051,
+     "y": 64.902872,
+     "angle_deg": 45.0,
+     "net": "+3V3",
+     "copper": [
+      "F.Cu"
+     ],
+     "size": [
+      1.95,
+      0.6
+     ]
+    }
+   ]
+  }
+ ]
+}

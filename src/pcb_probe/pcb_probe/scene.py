@@ -282,7 +282,11 @@ def markers(scene, frame_id, stamp, target=None, targets=None, status="", sequen
         st = new("status", Marker.TEXT_VIEW_FACING)
         st.pose.position = _pt(origin + t[:3, :3] @ np.array([scene.board_size[0] + 0.05, scene.board_size[1] / 2, 0.09]))
         st.scale.z = 0.014
-        ok = status.startswith("OK") or status.startswith("PLAN OK") or status.startswith("RUN")
-        st.color = _rgba(0.3, 1.0, 0.3) if ok else _rgba(1.0, 0.3, 0.3)
+        if status.startswith(("REFUSED", "FAIL")):
+            st.color = _rgba(1.0, 0.3, 0.3)          # 拒絕 / 失敗：紅
+        elif status.startswith("DONE") and "refused=0" not in status:
+            st.color = _rgba(1.0, 0.85, 0.2)         # 序列完成但有被拒絕的焊盤：黃
+        else:
+            st.color = _rgba(0.3, 1.0, 0.3)
         st.text = status.replace(" ", "_")   # RViz 2（humble）文字標記遇空白只顯示其中一個詞（實測），改用底線
     return arr

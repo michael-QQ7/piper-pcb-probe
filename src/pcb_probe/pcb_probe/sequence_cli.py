@@ -65,7 +65,9 @@ def write_outputs(report, scene, path):
         sel = [b.pad(n) for n in scene.kicad.get("selected", [])]
         with open(stem + ".svg", "w", encoding="utf-8") as f:
             f.write(board_svg(b, selected=sel, order=report.get("order", {}).get("points"),
-                              title=f"{os.path.basename(scene.kicad['file'])} — {report.get('mode')} order"))
+                              states={e["point"]: e["state"] for e in report.get("entries", [])},
+                              title=f"{os.path.basename(scene.kicad['file'])} — {report.get('mode')}: "
+                                    f"green=pass, purple=refused, blue=planned"))
 
 
 def run(args, log=print):

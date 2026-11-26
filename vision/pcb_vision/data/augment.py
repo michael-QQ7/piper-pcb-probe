@@ -211,7 +211,7 @@ def make_robustness_sets(data_yaml: Path, split: str = "test", ops: list[str] | 
         for i, s in enumerate(ss):
             t = augment_sample(s, r / "images" / split / Path(s.path).name, [op], seed + i)
             write_yolo_label(t, r / "labels" / split / (Path(s.path).stem + ".txt"), names)
-        write_data_yaml(r / "data.yaml", r, names, splits=(split,), extra={"val": f"images/{split}", "robustness_op": op})
+        write_data_yaml(r / "data.yaml", r, names, splits=(split,), extra={"train": f"images/{split}", "val": f"images/{split}", "robustness_op": op})   # train 只為滿足 Ultralytics 格式，不用於訓練
         outs.append(r / "data.yaml")
     return outs
 

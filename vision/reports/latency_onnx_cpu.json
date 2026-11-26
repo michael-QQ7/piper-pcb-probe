@@ -1,0 +1,34 @@
+{
+  "l1l3_yolo11n_640": {
+    "1thread": {
+      "median_ms": 55.96,
+      "p90_ms": 58.46,
+      "runs": 30,
+      "threads": 1,
+      "provider": "CPUExecutionProvider"
+    },
+    "4threads": {
+      "median_ms": 22.99,
+      "p90_ms": 27.53,
+      "runs": 30,
+      "threads": 4,
+      "provider": "CPUExecutionProvider"
+    }
+  },
+  "l3_pose_384": {
+    "1thread": {
+      "median_ms": 19.03,
+      "p90_ms": 22.63,
+      "runs": 30,
+      "threads": 1,
+      "provider": "CPUExecutionProvider"
+    },
+    "4threads": {
+      "median_ms": 9.38,
+      "p90_ms": 9.7,
+      "runs": 30,
+      "threads": 4,
+      "provider": "CPUExecutionProvider"
+    }
+  }
+}

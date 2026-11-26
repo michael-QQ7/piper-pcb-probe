@@ -36,10 +36,23 @@ cd vision
 .venv/bin/python -m pcb_vision.train configs/train/l1l3_rf100_yolo11n.yaml --resume  # 斷點續訓
 .venv/bin/python -m pcb_vision.evaluate weights/l1l3_rf100_yolo11n_640.pt data/built/l1l3_rf100/data.yaml --split test
 .venv/bin/python -m pcb_vision.infer.pipeline board.jpg --l1 weights/l1l3_rf100_yolo11n_640.pt --out obs.json --viz viz.jpg
-.venv/bin/python -m pytest -q tests                      # 38 項單元測試（不需模型 / GPU）
+.venv/bin/python -m pytest -q tests                      # 39 項單元測試（不需模型 / GPU）
 ```
 
 完整重現（資料 → 兩次訓練 → 強健性 → 合成驗證 → 測試）：`./scripts/reproduce.sh`。
+
+## v0.1 結果摘要（詳見 [docs/TRAINING_REPORT.md](docs/TRAINING_REPORT.md)）
+
+| 項目 | 結果 | 性質 |
+|---|---|---|
+| 雲端環境 | 無 GPU / CUDA；4 核 CPU、15.7 GB RAM | 實測 |
+| 訓練 A：YOLO11n L1+L3（RF100，板級切分） | test mAP50 0.196 / mAP50-95 0.096；IC AP50 0.589、connector 0.436；**< 8 px 目標 AP50 0.018**（資料已被縮到 640） | 真實資料，未收斂（CPU 50 epoch） |
+| 強健性（真實測試集 + 擾動） | 光照 / 反光 / 陰影 / 阻焊色 / 傾斜影響 ≤ 8 %；運動模糊 −53 %、失焦 −27 %、旋轉 30° −19 % | 真實 + 人為擾動 |
+| 訓練 B：YOLO11n-Pose 引腳關鍵點 | pose mAP50 0.965；橫向誤差中位約 0.04 mm | **純合成** |
+| OpenCV 引腳精定位 | 橫向誤差中位約 0.002 mm（合成）；召回 40–66 %；BGA 0 誤檢 | 合成 |
+| OpenCV 精定位（實拍定性） | 60 顆 IC 中 ok 4 顆；危險誤判已修正為失效關閉 | 真實，無真值 |
+| KiCad 端到端修正 | 裸板全域修正誤差 12.5 µm | 合成 |
+| ONNX CPU 延遲 | YOLO11n 640：23 ms（4 執行緒）；Pose 384：9.4 ms | 實測（雲端 x86） |
 
 ## 目錄
 

@@ -2,7 +2,8 @@
 
 基於兩台 AgileX PiPER X 六軸機械臂的 PCB 自動化電氣檢測系統開發工作空間。
 目前處於 **第二階段：單臂單測點探針任務（虛擬）**，只做虛擬機械臂驗證，不連接真機、不做硬體使能。
-第一階段（單臂虛擬環境）已完成；進度見 [docs/PROGRESS.md](docs/PROGRESS.md)。
+第一階段（單臂虛擬環境）已完成；第二階段之後插入了 **末端執行器機械設計 v0.1**（`mechanical/`，只到 CAD 與幾何驗證）。
+進度見 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
 * 開發主機：Apple M2 Mac（arm64）+ Docker Desktop
 * 容器：Ubuntu 22.04 + ROS 2 Humble（`linux/arm64`），Compose 專案 `piper_ws`，服務 `ros`
@@ -48,6 +49,20 @@ cd /Users/q/piper_ws
 
 ![TP1](docs/images/rviz_probe_tp1_stop.png)
 
+## 末端執行器機械設計（CAD）
+
+PiPER X 末端探針執行器 v0.1 的參數化 CAD（CadQuery），匯出 STEP 給 SolidWorks。兩版：經官方法蘭（建議）/ 直鎖 J6 輸出端。
+官方未公開 STEP，介面依 PiPER X 官方手冊圖面重建並與官方 URDF 網格交叉核對；每個尺寸都標了來源與「待確認」狀態。
+
+```bash
+mechanical/.venv/bin/python mechanical/build.py      # → mechanical/export/（組合件 *_asm.step、單件 STEP、STL、BOM）
+mechanical/.venv/bin/python mechanical/validate.py   # 幾何驗證（介面 vs 手冊/網格、干涉、孔位、TCP、全行程間隙）
+```
+
+安裝與 Windows 指令見 [mechanical/README.md](mechanical/README.md)；設計、驗證結果與待確認清單見 [docs/END_EFFECTOR.md](docs/END_EFFECTOR.md)。
+
+![flange](mechanical/export/flange/preview_flange.png)
+
 ## 腳本一覽
 
 | 腳本 | 執行位置 | 作用 |
@@ -80,8 +95,9 @@ src/agx_arm_ros/      官方 ROS 2 驅動（vcstool 管理，不納入本倉庫 
 src/pcb_probe/        自建：PCB 探針任務（與機型無關的任務邏輯 + config/robots|tools|scenes|task）
 scripts/              標準化啟動 / 編譯 / 測試 / 演示腳本
 tests/sim/            虛擬驗證程式（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7）
+mechanical/           末端執行器參數化 CAD（params/、piper_ee/、build.py、validate.py、export/、vendor/agilex/SOURCES.md）
 third_party/          外部參考原始碼（AIRBOT，只讀檢查，git 忽略）
-docs/                 ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md
+docs/                 ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md、END_EFFECTOR.md
 ```
 
 ## 安全規範

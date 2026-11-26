@@ -1,0 +1,74 @@
+# PiPER X PCB 探針末端執行器 v0.1（自行設計參數）
+#
+# 單位 mm。座標系 = link6（原點 = J6 輸出端安裝面中心，z 朝外 = 探針方向）。
+# status：design = 本設計選定值（可改）；pending = 待確認（依選定零件規格書或實物填入，目前是佔位值，不可據以下單）
+#
+# 兩種安裝方式（同一支探針桿 / 針座，只換底座）：
+#   flange  經官方法蘭：Ø40 止口 + D 形平面定向 + 4 顆徑向 M3 沉頭（與官方夾爪相同固定方式），保留法蘭限位槽
+#   direct  直鎖 J6 輸出端：6 顆 M3 + 2 支 Ø4 定位銷（手冊介面），不裝官方法蘭，因此沒有 J6 機械限位
+
+name: piperx_probe_v01
+tcp_target_z: {value: 110.0, status: design, note: "針尖（探針未壓縮）距 link6 安裝面；沿用第二階段 tools/probe_demo.yaml 的 0.110 m"}
+
+adapter_flange:       # flange 版底座
+  spigot_d: {value: 39.98, status: design, note: "法蘭孔 Ø40 +0.02/+0.04 → 徑向間隙 0.02–0.03（金屬件；3D 列印件需另調）"}
+  spigot_bottom_z: {value: 4.5, status: design, note: "比照官方夾爪座 z=4.5，距杯底（z=3.5）1.0 mm"}
+  flat_dist: {value: 17.95, status: design, note: "法蘭 D 面 18 +0.01/+0.03 → 間隙 ≥ 0.06"}
+  flat_corner_r: {value: 6.0, status: design, note: "大於法蘭 R5，避免角落干涉"}
+  radial_tap_drill_d: {value: 2.5, status: design, note: "M3 攻牙底孔"}
+  radial_tap_depth: {value: 7.0, status: design, note: "M3×14 沉頭穿過 8.5 mm 法蘭壁後吃入約 5.5 mm"}
+  shoulder_d: {value: 50.0, status: design}
+  shoulder_h: {value: 3.0, status: design}
+
+adapter_direct:       # direct 版底座
+  plate_d: {value: 36.0, status: design, note: "小於輸出端 Ø38，不伸到殼體上方（殼體端面低 0.78 mm）"}
+  plate_h: {value: 7.0, status: design}
+  screw_web: {value: 3.5, status: design, note: "沉孔底到底面；M3×8 吃入 4.5 mm < 孔深 5"}
+  cbore_d: {value: 6.0, status: design, note: "M3 內六角圓柱頭（ISO 4762 頭徑 5.5）"}
+  screw_clear_d: {value: 3.4, status: design}
+  pin_d: {value: 4.0, status: design, note: "Ø4 定位銷壓入底座；J6 端銷孔公差待確認"}
+  pin_protrude: {value: 2.5, status: design, note: "J6 銷孔深 3"}
+  pin_len: {value: 6.0, status: design}
+  pin_slot_extra: {value: 0.6, status: design, note: "第二支銷用切向長孔，避免過定位"}
+
+boss:                 # 兩版共用：夾持探針桿的軸套
+  d: {value: 20.0, status: design, note: "direct 版需讓開 PCD27 沉孔（沉孔內緣 R10.5）"}
+  h: {value: 22.0, status: design}
+  tube_seat_depth: {value: 15.0, status: design}
+  set_screw_d: {value: 2.5, status: design, note: "M3 止付螺絲 ×2（攻牙底孔）"}
+  set_screw_phi: {value: [90.0, 270.0], status: design}
+  cable_pocket_d: {value: 6.0, status: design}
+  cable_pocket_h: {value: 6.0, status: design}
+  cable_slot_w: {value: 4.0, status: design}
+  cable_slot_phi: {value: 0.0, status: design, note: "法蘭座標；與徑向螺絲（45°+90°k）錯開"}
+
+tube:                 # 探針桿（鋁管）
+  od: {value: 12.0, status: design, note: "與第二階段碰撞模型套筒 Ø12 相同"}
+  id: {value: 8.0, status: design}
+  retain_hole_d: {value: 1.6, status: design, note: "M2 止付螺絲固定針座"}
+  retain_hole_from_end: {value: 4.0, status: design}
+
+tip_insert:           # 針座（黃銅或 POM），錐形頭部讓兩支探針可以靠近
+  shank_d: {value: 8.0, status: design}
+  shank_len: {value: 8.0, status: design}
+  nose_d0: {value: 12.0, status: design}
+  nose_d1: {value: 4.0, status: design}
+  nose_len: {value: 12.0, status: design}
+  probe_bore_d: {value: 1.7, status: pending, note: "= 探針插座（receptacle）外徑的壓入孔，依選定型號規格書"}
+
+probe_placeholder:    # 彈簧探針 + 插座的佔位幾何（只用來算 TCP 與碰撞包絡）
+  receptacle_d: {value: 1.7, status: pending}
+  receptacle_len: {value: 25.0, status: pending}
+  body_d: {value: 1.4, status: pending}
+  protrusion: {value: 8.0, status: pending, note: "未壓縮時針尖超出針座前端的長度"}
+  tip_cone_len: {value: 2.0, status: pending}
+  travel: {value: null, status: pending, note: "彈簧行程與工作壓縮量依規格書；接觸階段再用"}
+
+materials:            # 只用於估算質量
+  adapter: {name: "Al 6061-T6", density: 2.70}
+  tube: {name: "Al 6063 管", density: 2.70}
+  tip_insert: {name: "黃銅 C3604", density: 8.50}
+  probe_placeholder: {name: "（佔位）", density: 8.50}
+  flange_ref: {name: "鋁（假設，僅與 URDF 0.04 kg 比對）", density: 2.70}
+
+collision_margin: {value: 1.0, status: design, note: "產生候選碰撞模型時，各圓柱段半徑外加的裕度"}

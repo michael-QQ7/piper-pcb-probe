@@ -22,6 +22,9 @@
    （第二階段時被本機權限設定擋下，見 `docs/ROBOT_MODELS.md`）。
 10. 機型專屬名稱（規劃群組、末端 link、控制器、launch 參數）只能寫在 `src/pcb_probe/config/robots/*.yaml`，
     任務程式（`src/pcb_probe/pcb_probe/task.py`）不得出現機型名稱。
+11. 機械設計（`mechanical/`）的官方介面尺寸必須標 `status`（`manual` 手冊標註 / `mesh` 官方網格量得 / `pending` 待確認）與來源；
+    手冊與網格都沒有的值一律 `pending`，不可自行假設。官方 STEP 目前不存在（見 `mechanical/vendor/agilex/SOURCES.md`），
+    下載的廠商檔案放 `mechanical/vendor/`（PDF 不進 git）並在 SOURCES.md 記錄網址與 SHA-256。
 8. 文件與回報使用中文，保留必要英文術語。
 
 ## 環境
@@ -54,6 +57,16 @@
 ./scripts/probe_test.sh    # 第二階段驗收：pytest + P1–P7 + T1–T9（需無演示執行）
 ./scripts/shell.sh         # 進入容器
 ```
+
+機械設計（宿主機專案內 venv，不需 Docker；Windows 已實測、macOS 未實測，詳見 `mechanical/README.md`）：
+
+```bash
+python3 -m venv mechanical/.venv && mechanical/.venv/bin/pip install -r mechanical/requirements.txt   # 一次
+mechanical/.venv/bin/python mechanical/build.py      # 參數化 CAD → mechanical/export/（STEP / STL / BOM / 候選碰撞模型）
+mechanical/.venv/bin/python mechanical/validate.py   # 幾何驗證，報告 log/mechanical/；FAIL → exit 1
+```
+
+（Windows 把 `.venv/bin/python` 換成 `.venv\Scripts\python.exe`。）
 
 新增設定檔（`src/pcb_probe/config/**`）後要重新 `./scripts/build.sh --packages-select pcb_probe`
 （symlink-install 只為既有檔案建連結）；修改既有 `.py` / `.yaml` 不必重建。
@@ -89,4 +102,5 @@
 ```
 
 回傳非 0 即視為失敗；把結果（通過數、報告檔名）寫進 `docs/PROGRESS.md`。
+只改 `mechanical/` 時的最低驗證：`build.py` 後 `validate.py` 回傳 0。
 已知注意：RViz 2 文字標記遇到空白只顯示一個詞，標記文字請用底線；用 `pgrep` 判斷演示是否在跑。

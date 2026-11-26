@@ -1,0 +1,12 @@
+﻿item,qty,kind,material,mass_g,note
+AgileX_flange_ref,1,purchased,鋁（假設，僅與 URDF 0.04 kg 比對）,40.3,AgileX 官方法蘭（依手冊圖建模，孔徑取最小值）
+PX_adapter_flange,1,custom,Al 6061-T6,48.6,flange 版底座
+PX_probe_tube,1,custom,Al 6063 管,11.8,探針桿
+PX_tip_insert,1,custom,黃銅 C3604,8.6,針座（探針插座壓入孔待確認）
+probe_placeholder,1,placeholder,（佔位）,0.6,彈簧探針 + 插座佔位幾何（待選型）
+M3x8 內六角沉頭（法蘭→J6）,6,purchased,鋼,,官方法蘭配件；手冊 MX17
+M3x4 杯頭內六角（限位螺栓）,1,purchased,鋼,,官方配件；PiPER X 安裝孔位待確認
+M3x14 內六角沉頭（法蘭→底座，徑向）,4,purchased,鋼,,與官方夾爪相同；吃入底座約 5.5 mm
+M3x4 止付螺絲（夾探針桿）,2,purchased,鋼,,
+M2x3 止付螺絲（固定針座）,1,purchased,鋼,,
+彈簧探針 + 插座,1,purchased,,,型號待確認（決定針座孔徑與 TCP）

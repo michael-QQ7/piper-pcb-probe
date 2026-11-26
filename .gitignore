@@ -13,3 +13,6 @@ __pycache__/
 .idea/
 # 外部參考原始碼（AIRBOT 等，git clone 檢查用，不納入本倉庫）
 /third_party/
+# 機械設計（mechanical/）：專案內虛擬環境、官方手冊 PDF（以 fetch_vendor.py 重新下載）
+/mechanical/.venv/
+/mechanical/vendor/agilex/manuals/

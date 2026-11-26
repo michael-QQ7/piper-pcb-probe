@@ -12,4 +12,6 @@ Claude Code 的專案指引。完整規則、環境與命令見 AGENTS.md（下�
 * 需要看 RViz 畫面時，用瀏覽器開 `http://localhost:6080/vnc.html?autoconnect=1&resize=remote`。
   要存高解析度截圖可在容器內用 PIL：`python3 -c "from PIL import ImageGrab; ImageGrab.grab(xdisplay=':1').save('/ws/log/x.png')"`。
 * 第二階段（PCB 探針）入口：`./scripts/probe_demo.sh`、`./scripts/probe_test.sh`，設計見 `docs/PCB_PROBE.md`。
+* 末端執行器機械設計：`mechanical/`（CadQuery，宿主機 venv，不經容器），`build.py` → `validate.py`，設計見 `docs/END_EFFECTOR.md`。
+  專案也可能在 Windows 副本上開發（Git Bash / PowerShell、無 Docker）；那時只能做 `mechanical/`，ROS 測試要回 Mac 容器跑。
 * 回報格式：已完成內容、修改的檔案、實際執行的測試及結果、尚未驗證的功能、已知問題、下一階段建議。

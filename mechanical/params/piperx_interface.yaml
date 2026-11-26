@@ -1,0 +1,112 @@
+# PiPER X J6 末端機械介面與官方法蘭（AgileX 官方資料整理）
+#
+# 單位：mm、deg。座標系 = URDF 的 link6（J6 輸出端；原點 = 輸出端安裝面中心，z 垂直安裝面朝外，joint6 = 0）。
+# 角度 phi：在 link6 的 xy 平面、自 +x 起逆時針（從工具側 +z 往手臂看）。
+#
+# 每個尺寸都標 source / status：
+#   status: manual   手冊有標註（以手冊為準）
+#           mesh     手冊沒標註數值，由官方 URDF 網格（agx_arm_urdf）量得，並與手冊圖面形狀一致；製造前請實物確認
+#           pending  待確認：手冊沒有、網格也量不出（或兩者矛盾），不得當成已知值使用
+# source 代號（詳見 mechanical/vendor/agilex/SOURCES.md）：
+#   MX55 = PiPER X 用户手册(CN) 第 55 頁圖（頁題「8.4 法兰尺寸」，實際為 J6 末端安裝面）
+#   MX56 = PiPER X 用户手册(CN) 第 56 頁圖（頁題「8.5 夹爪尺寸图」，實際為法蘭圖，與 PiPER 手冊第 36 頁「8.6 法兰尺寸」為同一張圖）
+#   MX17 = PiPER X 用户手册(CN) 第 17–18 頁安裝文字（限位螺栓、M3×8 沉頭、M3×14 沉頭）
+#   MX5  = PiPER X 用户手册(CN) 第 5 頁規格表
+#   L6 / L5 / FL = agx_arm_urdf（commit 680fa92）piper_x/meshes/link6.stl、link5.stl、flange.stl
+#   GR   = agx_arm_urdf piper_x/urdf/piper_x_with_gripper_description.xacro
+
+j6_output:            # J6 旋轉輸出端（link6）
+  face_z: {value: 0.0, status: mesh, source: L6, note: "URDF link6 原點即安裝面；L6 網格頂面相對 link6 傾斜 0.32°（±0.17 mm），屬網格/URDF 誤差，見 docs/END_EFFECTOR.md"}
+  outer_d: {value: 38.0, status: mesh, source: L6, note: "MX55 未標數值；L6 在 z∈[-1,0] 為 Ø38、z<-1 為 Ø35"}
+  m3_taps:
+    count: 6
+    thread: M3
+    depth: {value: 5.0, status: manual, source: MX55}
+    pcd: {value: 27.0, status: manual, source: MX55}
+    phi0: {value: 18.12, status: mesh, source: L6, note: "絕對角度取自 L6；與手冊相對角（銷孔差 30°、外圈 M3 差 11.87°、定位孔差 3.13°）一致"}
+    step: 60.0
+    drill_d: {value: 2.5, status: mesh, source: L6, note: "網格以攻牙底孔 Ø2.5 表示"}
+  pin_holes:
+    count: 3
+    d: {value: 4.0, status: manual, source: MX55}
+    depth: {value: 3.0, status: manual, source: MX55}
+    tolerance: {value: null, status: pending, note: "PiPER X 圖面未標公差（PiPER 標準版圖為 2×Ø4 +0.02/+0.04 ↓4、PCD24.3，機型不同不可套用）"}
+    pcd: {value: 24.25, status: manual, source: MX55}
+    phi0: {value: -11.87, status: mesh, source: L6, note: "與 M3 相差 30°（MX55 標 30°）"}
+    step: 120.0
+
+j6_housing:           # J6 殼體端面（link5，不隨 J6 轉動；以下角度為 joint6 = 0 時）
+  face_z: {value: -0.78, status: mesh, source: L5, note: "輸出端面比殼體端面高 0.78 mm"}
+  outer_d: {value: 57.0, status: manual, source: MX55, note: "R28.5"}
+  bore_d: {value: 44.0, status: mesh, source: L5}
+  m3_taps:
+    count: 6
+    thread: M3
+    depth: {value: 5.0, status: manual, source: MX55}
+    pcd: {value: 50.0, status: manual, source: MX55}
+    phi0: {value: 30.0, status: mesh, source: L5, note: "相對輸出端 M3 = +11.87°（MX55）"}
+    step: 60.0
+    drill_d: {value: 2.5, status: mesh, source: L5}
+  dowel_holes:
+    count: 2
+    d: {value: 3.0, status: manual, source: MX55, note: "+0.01/+0.03"}
+    depth: {value: 3.5, status: manual, source: MX55}
+    pcd: {value: 50.0, status: manual, source: MX55}
+    phi0: {value: 75.0, status: mesh, source: L5, note: "相對輸出端 M3 = -3.13°（MX55）"}
+    step: 180.0
+  assembly_screws:    # 殼體自身的沉頭螺絲（圖上六角孔），非工具介面，只作避讓參考
+    count: 6
+    pcd: {value: 53.0, status: mesh, source: L5}
+    phi0: {value: 0.0, status: mesh, source: L5}
+    step: 60.0
+  limit_screw:
+    spec: {value: "M3x4 杯頭內六角，頭徑 4.5", status: manual, source: MX17}
+    head_height: {value: null, status: pending, note: "手冊未給頭高"}
+    hole: {value: null, status: pending, note: "PiPER X 手冊只寫「看向 J6 電機左上角」；PiPER 標準版圖示為左上方第一個 M3 孔，PiPER X 未確認"}
+
+relations_manual:     # MX55 圖上標的相對角（從工具側看、自輸出端某一 M3 起算），供驗證程式核對
+  ref: j6_output.m3_taps
+  housing_m3_minus_output_m3: 11.87    # 逆時針
+  housing_dowel_minus_output_m3: -3.13
+  output_pin_minus_output_m3: -30.0
+  housing_screw_minus_output_m3: -18.13
+
+flange:               # 官方法蘭（夾爪／示教器用；以 6 顆 M3×8 沉頭鎖在 J6 輸出端，工具以 Ø40 止口 + 4 顆徑向 M3×14 沉頭固定）
+  # 法蘭自身座標：原點 = 底面（貼 J6 輸出端）中心，z 朝工具；角度參考與 FL 網格相同（D 形平面法向 = 180°）
+  outer_d: {value: 57.0, status: manual, source: MX56, note: "0/-0.02"}
+  height: {value: 10.5, status: manual, source: MX56, note: "0/-0.02"}
+  bore_d: {value: 40.0, status: manual, source: MX56, note: "+0.02/+0.04"}
+  bore_tol: [0.02, 0.04]
+  bore_depth: {value: 7.0, status: manual, source: MX56, note: "+0.02/0"}
+  web_thickness: {value: 3.5, status: manual, source: MX56, note: "+0.02/0"}
+  flat_dist: {value: 18.0, status: manual, source: MX56, note: "+0.01/+0.03，自中心到 D 形平面"}
+  flat_tol: [0.01, 0.03]
+  flat_corner_r: {value: 5.0, status: manual, source: MX56}
+  flat_phi: {value: 180.0, status: mesh, source: FL}
+  csk_holes:          # 鎖 J6 輸出端
+    count: 6
+    d: {value: 3.4, status: manual, source: MX56}
+    csk_d: {value: 6.72, status: manual, source: MX56, note: "90°"}
+    pcd: {value: 27.0, status: manual, source: MX56, note: "±0.02"}
+    phi0: {value: 45.0, status: mesh, source: FL}
+    step: 60.0
+    screw: {value: "M3x8 內六角沉頭 ×6", status: manual, source: MX17}
+  radial_holes:       # 鎖工具止口
+    count: 4
+    d: {value: 3.4, status: manual, source: MX56}
+    csk_d: {value: 6.72, status: manual, source: MX56, note: "90°"}
+    depth: {value: 10.0, status: manual, source: MX56}
+    z: {value: 7.0, status: mesh, source: FL, note: "MX56 未標軸向位置；FL 孔上下緣 z=5.3/8.7"}
+    phi0: {value: 45.0, status: mesh, source: FL, note: "MX56 未標角度"}
+    step: 90.0
+    screw: {value: "M3x14 內六角沉頭 ×4（官方夾爪／示教器用）", status: manual, source: MX17}
+  limit_slot:         # 底面限位弧槽（配殼體上的限位螺栓）
+    r_in: {value: 22.0, status: manual, source: MX56, note: "0/-0.02"}
+    r_out: {value: 27.75, status: manual, source: MX56, note: "+0.02/0"}
+    end_r: {value: 2.88, status: manual, source: MX56}
+    depth: {value: 4.0, status: mesh, source: FL, note: "MX56 未標"}
+    phi_start: {value: 88.05, status: mesh, source: FL, note: "槽端圓心角；MX56 標 105°/120° 但參考線不明"}
+    span: {value: 243.84, status: mesh, source: FL, note: "逆時針；端圓心之間"}
+  install_rotation: {value: -26.88, status: mesh, source: "L6+FL", note: "使法蘭沉頭孔對準輸出端 M3 的轉角（法蘭座標 → link6），另有 ±60°×n 五種裝法；實際方位由安裝與 J6 歸零決定"}
+  urdf_mass_kg: {value: 0.04, status: mesh, source: GR, note: "xacro flange_link inertial"}
+  gripper_seat_z: {value: 4.5, status: mesh, source: GR, note: "官方夾爪 gripper_base 相對 flange_link 的 z"}

@@ -1,5 +1,53 @@
 # 開發進度
 
+## 末端執行器機械設計 v0.1（2026-11-26，CAD 與幾何驗證）
+
+使用者暫停第二階段 ROS 開發，改做 PiPER X 末端執行器（PCB 探針）機械設計。設計細節見 [END_EFFECTOR.md](END_EFFECTOR.md)。
+本次在 Windows 副本（`E:\电赛\piper_ws`，Git Bash / PowerShell，**無 Docker**）完成，只新增 `mechanical/` 與文件，**未修改任何第一、二階段程式、設定或測試**。
+
+### 已完成
+
+| 項目 | 內容 |
+|---|---|
+| 官方資料 | 下載 PiPER X 中／英文手冊、PiPER 標準版手冊（AgileX 官網），網址與 SHA-256 記在 `mechanical/vendor/agilex/SOURCES.md`；`fetch_vendor.py` 可重下並核對。**官方沒有公開 STEP**（兩個官網下載中心與 GitHub 都查過） |
+| 介面整理 | `params/piperx_interface.yaml`：J6 輸出端（PCD27 6×M3↓5、PCD24.25 3×Ø4↓3）、殼體端面（Ø57、PCD50 6×M3、2×Ø3）、官方法蘭（Ø57×10.5、Ø40 杯孔、D 面、4 徑向 M3）。30 項手冊標註、22 項官方網格量得、3 項待確認 |
+| 手冊問題 | PiPER X 手冊第 8 章圖題錯位一節（「8.4 法兰尺寸」實為末端安裝面、「8.5 夹爪尺寸图」實為法蘭圖） |
+| CAD 環境 | 專案內 venv `mechanical/.venv`：CadQuery 2.5.2 / OCP 7.7.2，`requirements.txt` 鎖版本（Python 3.11.6） |
+| 模型 | J6 介面參考件、官方法蘭（依手冊圖）、探針末端執行器 v0.1 兩版（flange：插官方法蘭；direct：直鎖 J6），共用 Ø12 探針桿 + 黃銅錐形針座，TCP = 法蘭面外 110 mm |
+| 匯出 | `mechanical/export/`：組合件與單件 STEP（link6 座標、零件命名、固定時間戳）、STL、BOM、預覽圖、第二階段格式的候選碰撞模型（未安裝到 pcb_probe） |
+| 驗證 | `mechanical/validate.py`（見下） |
+
+### 實際測試結果
+
+`mechanical\.venv\Scripts\python.exe mechanical\validate.py` → exit 0，**33 PASS / 0 FAIL / 2 WARN**，6.1 s，
+報告 `log/mechanical/validate_20261126-171642.json`。
+
+| 類別 | 結果 |
+|---|---|
+| 介面 vs 官方資料（M1–M6） | 手冊相對角度差 0.010°；孔位 vs link6/link5 網格 ≤ 12.7 µm、孔徑差 ≤ 2 µm；法蘭模型 vs `flange.stl` 體積 +0.012%、表面 p95 36 µm；法蘭鋁質量 40.3 g vs URDF 0.04 kg |
+| 設計（兩版各一套） | 實體有效、零件兩兩共同體積 0、孔位同軸、止口間隙 20 µm / D 面 60 µm / 杯底 1.0 mm、direct 版螺絲吃入 4.5 < 5 mm、針尖 (0,0,110.0000)、繞 J6 全行程與 link5 最小間隙 0.78 / 1.72 mm、質量 109.8 / 53.1 g、STEP 重讀體積差 ≤ 1e-6 |
+| WARN | 兩版都超出第二階段演示碰撞模型（法蘭 R28.5 > R22、軸套 R10 > R6、針座錐頭 R6 > R1），已產生候選碰撞模型 |
+
+### 尚未驗證
+
+* 任何實物：沒有加工、列印、試裝，也沒有量測真實法蘭與 J6 端面；`status: mesh` 的 22 項都需實物確認。
+* 彈簧探針型號未定：針座孔徑、插座、伸出長度、行程都是佔位值（`status: pending`）。
+* 候選碰撞模型未放進 `src/pcb_probe/config/tools/`，第二階段驗收（`probe_test.sh`）未用新模型重跑；本機無 Docker，也沒有重跑第一、二階段測試（本次未改 ROS 程式）。
+* `mechanical/` 在 macOS 未實測（requirements 版本以 Windows x64 實測）。
+* SolidWorks 實際開啟 STEP 未驗證（只以 OpenCascade 重讀驗證）。
+
+### 已知問題
+
+1. 官方未公開 STEP；介面依手冊圖重建，正式加工前建議向 AgileX 索取 STEP 比對。
+2. 推算裝上官方法蘭限位螺栓後 J6 機械行程約 ±123°（由網格槽角推算，待確認），小於規格 ±165° 與 URDF ±170°。
+3. 官方 URDF 的 `flange_joint` 使法蘭孔與 J6 孔差 26.88°（只影響 RViz 顯示）；link6 網格輸出面傾斜 0.32°（110 mm 處約 0.6 mm，需 TCP 標定）。
+4. 本副本的 `scripts/*.sh` 在 Windows 上失去執行權限位（git 顯示 mode 100755 → 100644），屬檢出環境差異，未提交。
+
+### 下一步
+
+選定探針型號 → 更新參數重建；確認有無官方法蘭並量測待確認項；把候選工具檔放進 pcb_probe 在 Mac 容器重跑 `probe_test.sh`；
+確認 J6 機械限位並評估收窄 MoveIt joint6；STL 打樣試裝後再出金屬件圖。
+
 ## 第二階段：PCB 單測點探針任務（2026-11-26 完成，虛擬 mock）
 
 範圍：PiPER X 單臂 mock 仿真；在 RViz 看到機械臂帶探針從測點上方沿板面法線直線接近、停在間隙、沿原路徑回撤，

@@ -1,6 +1,6 @@
 # 系統架構（PiPER X PCB 自動化電氣檢測系統）
 
-> 本文件描述目前已落地的部分（第一階段：單臂虛擬環境；第二階段：單測點探針任務）與規劃中的分層。
+> 本文件描述目前已落地的部分（第一階段：單臂虛擬環境；第二階段：單測點探針任務；末端執行器 CAD v0.1）與規劃中的分層。
 > 標記 **[已實作]** 的部分已有實際測試，**[規劃]** 的部分尚未開發。
 
 ## 1. 執行環境
@@ -124,6 +124,25 @@ probe_task / verify_probe_task.py
 | 任務驗收 | `tests/sim/verify_probe_task.py` | 是（探針工作站） | P1–P7：場景 / TCP、碰撞檢查有效、正常接近回撤、其他測點、障礙拒絕、不可達拒絕、板外測點 |
 | 回歸 | `tests/sim/verify_single_arm.py` | 是（預設 demo） | 第一階段 T1–T9 |
 
+## 4A. 末端執行器機械設計（`mechanical/`）[已實作，CAD 與幾何驗證]
+
+與 ROS 執行環境分開：在宿主機專案內 venv 以 CadQuery（OpenCascade）建模，不進容器。細節見 [END_EFFECTOR.md](END_EFFECTOR.md)。
+
+```
+params/piperx_interface.yaml ─┐  官方介面（status: manual / mesh / pending + 來源）
+params/probe_tool_v01.yaml ───┤  自行設計參數（status: design / pending）
+                              ▼
+piper_ee.interface   J6 輸出端 / 殼體參考件、官方法蘭（依手冊圖）
+piper_ee.probe_tool  底座（flange / direct）+ 軸套、探針桿、針座、探針佔位、定位銷 ── link6 座標
+piper_ee.assembly    STEP 組合件 / 單件（固定時間戳）、STL、BOM、候選碰撞模型（pcb_probe tools/*.yaml 格式）、預覽圖
+piper_ee.checks      ◄── 官方網格 agx_arm_urdf/piper_x/meshes/{link5,link6,flange}.stl（交叉核對、全行程間隙）
+                     ◄── src/pcb_probe/config/tools/probe_demo.yaml（比對第二階段碰撞模型）
+build.py → export/   validate.py → log/mechanical/validate_*.json
+```
+
+與第二階段的介面只有一個：產生的 `export/<variant>/*.tool.yaml`（與 `src/pcb_probe/config/tools/` 同格式），
+需人工放入 pcb_probe 並重跑 `probe_test.sh`；`mechanical/` 不會自動修改 ROS 設定。
+
 ## 5. 工作空間結構
 
 ```
@@ -135,8 +154,9 @@ probe_task / verify_probe_task.py
 ├── src/pcb_probe/             自建：探針任務（pcb_probe/*.py、launch/、config/robots|tools|scenes|task、test/）
 ├── scripts/                   up / shell / setup_sources / build / sim / test / probe_demo / probe_test
 ├── tests/sim/                 虛擬驗證腳本（verify_single_arm.py：T1–T9；verify_probe_task.py：P1–P7）
+├── mechanical/                末端執行器 CAD（params/、piper_ee/、build.py、validate.py、export/、vendor/；.venv 與手冊 PDF git 忽略）
 ├── third_party/               外部參考原始碼（AIRBOT，只讀，git 忽略）
-├── docs/                      ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md、images/
+├── docs/                      ARCHITECTURE.md、PROGRESS.md、PCB_PROBE.md、ROBOT_MODELS.md、END_EFFECTOR.md、images/
 └── build/ install/ log/       colcon 產物、演示日誌 log/sim/、測試報告 log/test/、探針演示報告 log/probe/（git 忽略）
 ```
 

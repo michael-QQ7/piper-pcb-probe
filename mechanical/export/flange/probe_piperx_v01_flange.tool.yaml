@@ -1,0 +1,50 @@
+# 由 mechanical/build.py 自動產生：PiPER X 探針末端執行器 v0.1 的候選碰撞模型（繞 J6 一圈的包絡 + 裕度）。
+# 座標相對法蘭座標系（link6），單位 m。尚未放進 src/pcb_probe/config/tools/，也未跑第二階段驗收。
+# ⚠ 探針型號待確認：tip_xyz_rpy 是佔位探針的自由長度針尖；換型號或實物標定後需更新。
+name: probe_piperx_v01_flange
+description: PiPER X 探針末端執行器 v0.1（flange 版）
+tip_xyz_rpy:
+- 0.0
+- 0.0
+- 0.11
+- 0.0
+- 0.0
+- 0.0
+segments:
+- name: seg0
+  radius: 0.0295
+  z_from: 0.0
+  z_to: 0.0107
+- name: seg1
+  radius: 0.026
+  z_from: 0.0107
+  z_to: 0.0138
+- name: seg2
+  radius: 0.011
+  z_from: 0.0138
+  z_to: 0.0357
+- name: seg3
+  radius: 0.007
+  z_from: 0.0357
+  z_to: 0.093
+- name: seg4
+  radius: 0.006
+  z_from: 0.093
+  z_to: 0.096
+- name: seg5
+  radius: 0.005
+  z_from: 0.096
+  z_to: 0.099
+- name: seg6
+  radius: 0.004
+  z_from: 0.099
+  z_to: 0.1022
+- name: seg7
+  radius: 0.0009
+  z_from: 0.1022
+  z_to: 0.11
+color:
+- 0.85
+- 0.65
+- 0.13
+- 1.0

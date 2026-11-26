@@ -1,0 +1,11 @@
+﻿item,qty,kind,material,mass_g,note
+dowel_pin_round,1,purchased,鋼（定位銷）,0.6,Ø4×6 定位銷；第二支伸出段為菱形
+dowel_pin_diamond,1,purchased,鋼（定位銷）,0.5,Ø4×6 定位銷；第二支伸出段為菱形
+PX_adapter_direct,1,custom,Al 6061-T6,29.9,direct 版底座
+PX_probe_tube,1,custom,Al 6063 管,12.9,探針桿
+PX_tip_insert,1,custom,黃銅 C3604,8.6,針座（探針插座壓入孔待確認）
+probe_placeholder,1,placeholder,（佔位）,0.6,彈簧探針 + 插座佔位幾何（待選型）
+M3x8 內六角圓柱頭 ISO 4762（底座→J6）,6,purchased,鋼,,吃入 4.5 mm，J6 孔深 5
+M3x4 止付螺絲（夾探針桿）,2,purchased,鋼,,
+M2x3 止付螺絲（固定針座）,1,purchased,鋼,,
+彈簧探針 + 插座,1,purchased,,,型號待確認（決定針座孔徑與 TCP）

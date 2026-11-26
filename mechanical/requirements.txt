@@ -1,0 +1,17 @@
+# mechanical/ 的 Python 依賴（專案內虛擬環境 mechanical/.venv，不裝到系統 Python）
+# 實測：Windows 11 x64 + Python 3.11.6（2026-11-26）。macOS arm64 未實測（cadquery-ocp 有 arm64 wheel）。
+cadquery==2.5.2
+cadquery-ocp==7.7.2
+casadi==3.8.2
+ezdxf==1.4.5
+multimethod==1.12
+nlopt==2.11.0
+path==17.1.1
+typish==1.9.3
+numpy==2.4.6
+trimesh==5.2.2
+PyYAML==6.0.4
+matplotlib==3.11.2
+pillow==13.0.0
+# 選用：讀官方手冊 PDF、抽出圖面（只在核對來源時用，build / validate 不需要）
+# pymupdf==2.2
